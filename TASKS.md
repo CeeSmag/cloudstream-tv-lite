@@ -651,8 +651,8 @@ what the app must keep: if a class is removed, any plugin that uses it crashes o
 - **what:** Palette runs a color quantizer over a bitmap on a worker thread; the map keeps every result for the whole
   session.
 - **change:** remove Palette use and the `palette-ktx` dependency (F12). `UIHelper` is referenced by Ultima and
-  WatchParty (F4), so keep the class and only remove members no plugin uses (check the `.cs3` strings for
-  `createPaletteAsync` before removing).
+  WatchParty (F4), so keep the class and only remove members no plugin uses. Checked: no plugin references
+  `createPaletteAsync`, so it can go.
 - **gain:** CPU, MEM · **risk:** low.
 
 ### F72 · Poster bind reads settings through a cache keyed by `getString()` on every bind
@@ -1069,3 +1069,44 @@ what the app must keep: if a class is removed, any plugin that uses it crashes o
   need `makeJar` for plugin development). Faster builds, less to maintain.
 - **gain:** build time · **risk:** none for the APK.
 
+## AA. Plugin API check by member name (from the `.cs3` string tables)
+
+### F116 · Members plugins do use, and what that means for the tasks above
+- **method:** searched every plugin's `classes.dex` string table for app member names (a name appears there only if the
+  dex references a method/field with that name; same-named members elsewhere can give false positives, never false negatives).
+- **used, keep exactly:**
+  - `getSharedPrefs`, `getKey`, `setKey`, `removeKey`, `getActivity` → **all 96**. Plugins read and write the
+    `rebuild_preference` file directly through `getSharedPrefs()`. So for F81: plugin keys must stay in that file;
+    only move the app's **own** high-churn keys (positions, watch states, history) out of it.
+  - `getKeys` → AnimeSubs, StreamPlay. `showToast` → 25 plugins. `navigate` → 9. `loadResult` → StreamPlay, Ultima, WatchParty.
+    `openBrowser` → Film4K. `getDub` → 7 anime plugins.
+  - Ultima only: `getAccounts`, `getDefaultSharedPrefs`, `loadSinglePlugin`, `getRepoPlugins` (see F4).
+- **not used by any plugin, free to change or remove:** `getCastSession`, `isPipDesired`, `onColorSelectedEvent`,
+  `afterPluginsLoadedEvent`, `bookmarksUpdatedEvent`, `reloadHomeEvent`, `mainPluginsLoadedEvent`, `getAllResumeStateIds`,
+  `getViewPos`, `setViewPos`, `getVideoWatchState`, `getResultWatchState`, `setResultWatchState`, `getAllBookmarkedData`,
+  `currentAccount`, `selectedKeyIndex`, `setAccount`, `colorFromAttribute`, `dismissSafe`, `hideKeyboard`,
+  `createPaletteAsync`, `loadImage`, `setImage`, `isLayout`, `isTrailersEnabled`, `filterProviderByPreferredMedia`,
+  `getApiProviderLangSettings`, `getApiSettings`, `get/setSubscribedData`, `get/setLastWatched`, `VideoDownloadManager`,
+  `downloadEpisode`, `loadStamps`.
+- **effect on earlier tasks:** F47 (Cast), F61 (`isLayout`), F71 (Palette), F81/F82/F83 (positions and watch state),
+  F89 (subscriptions), F91 (downloads) are confirmed plugin-safe. F2 still holds for the `syncproviders` **classes**
+  (referenced by type).
+- **before each removal:** re-run the same check for the member being removed, e.g.
+  `grep -l -a -w -F <name> dex/*.dex` over the extracted plugin dex files.
+
+### F117 · Keep a plugin smoke test for every change
+- **change:** add a short manual test list (or an instrumented test) that installs these plugins from the Phisher repo and,
+  for each: loads the home page, searches "Avengers", opens a details page, and resolves links for one movie and one
+  episode: StreamPlay, MoviesDrive, VegaMovies, HDhub4u, MovieBoxProvider, StremioX, KisskhProvider. Run it after every
+  removal step (especially F2, F8, F91, F101).
+- **gain:** catches plugin breakage early · **risk:** none.
+
+---
+
+## Open questions for the owner
+1. **Ultima, WatchParty, StreamBoost** (F4): keep them (limits how far the player and home can be slimmed) or drop them?
+2. **Torrents** (F36): keep torrent playback (StremioAddon, TorraStream, YTS) or remove `torrentserver` (big APK saving)?
+3. **Languages** (F62): which UI languages to keep besides English?
+4. **Trailers** (F77): remove entirely, or keep with on-demand extraction?
+5. **Your GitHub repo** for updates (F54): owner/name, and whether you want a pre-release channel.
+6. **Minimum Android version** of your TV boxes (affects Conscrypt, F40, and `allowHardware` image decoding, F42).
