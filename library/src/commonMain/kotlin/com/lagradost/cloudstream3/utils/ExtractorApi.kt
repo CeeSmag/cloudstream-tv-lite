@@ -924,6 +924,15 @@ suspend fun loadExtractor(
 }
 
 
+// mainUrl -> mainUrl without scheme and "www.", so loadExtractor does not run a regex
+// replace for every registered extractor on every link (TASKS.md F101). Same matching result.
+private val strippedMainUrlCache = HashMap<String, String>()
+private val strippedMainUrlLock = kotlinx.atomicfu.locks.SynchronizedObject()
+
+private fun strippedMainUrl(mainUrl: String): String = kotlinx.atomicfu.locks.synchronized(strippedMainUrlLock) {
+    strippedMainUrlCache.getOrPut(mainUrl) { mainUrl.replace(schemaStripRegex, "") }
+}
+
 /**
  * Tries to load the appropriate extractor based on link, returns true if any extractor is loaded.
  * */
@@ -943,7 +952,7 @@ suspend fun loadExtractor(
     // Iterate in reverse order so the new registered ExtractorApi takes priority
     for (index in extractorApis.lastIndex downTo 0) {
         val extractor = extractorApis[index]
-        if (compareUrl.startsWith(extractor.mainUrl.replace(schemaStripRegex, ""))) {
+        if (compareUrl.startsWith(strippedMainUrl(extractor.mainUrl))) {
             try {
                 extractor.getUrl(currentUrl, referer, subtitleCallback, callback)
             } catch (e: Exception) {

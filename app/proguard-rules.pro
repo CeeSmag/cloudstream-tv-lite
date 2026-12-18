@@ -1,21 +1,55 @@
-# Add project specific ProGuard rules here.
-# You can control the set of applied configuration files using the
-# proguardFiles setting in build.gradle.kts.
+# CloudStream TV Lite: R8 shrinking without renaming (TASKS.md F8, F105).
 #
-# For more details, see
-#   http://developer.android.com/guide/developing/tools/proguard.html
+# Plugins (.cs3) are separate dex files loaded at runtime. They call into the app and its libraries
+# by name, so nothing they can reach may be renamed or removed. R8 only drops code that nothing,
+# including plugins, can reach. After changing these rules, run the plugin API check (dexapi.py)
+# against the release APK.
 
-# If your project uses WebView with JS, uncomment the following
-# and specify the fully qualified class name to the JavaScript interface
-# class:
-#-keepclassmembers class fqcn.of.javascript.interface.for.webview {
-#   public *;
-#}
+-dontobfuscate
+-keepattributes *Annotation*,Signature,InnerClasses,EnclosingMethod,Exceptions,SourceFile,LineNumberTable,RuntimeVisible*Annotations,AnnotationDefault,KotlinMetadata
 
-# Uncomment this to preserve the line number information for
-# debugging stack traces.
-#-keepattributes SourceFile,LineNumberTable
+# The app and the plugin API (library, shared, nicehttp, ...)
+-keep class com.lagradost.** { *; }
+-keep interface com.lagradost.** { *; }
 
-# If you keep the line number information, uncomment this to
-# hide the original source file name.
-#-renamesourcefileattribute SourceFile
+# Libraries plugins use directly (found with pluginpkgs.py on the 93 kept Phisher plugins)
+-keep class kotlin.** { *; }
+-keep class kotlinx.coroutines.** { *; }
+-keep class kotlinx.serialization.** { *; }
+-keep class okhttp3.** { *; }
+-keep class okio.** { *; }
+-keep class org.jsoup.** { *; }
+-keep class com.fleeksoft.ksoup.** { *; }
+-keep class com.fasterxml.jackson.** { *; }
+-keep class com.google.gson.** { *; }
+-keep class io.ktor.** { *; }
+-keep class org.jetbrains.annotations.** { *; }
+-keep class androidx.annotation.** { *; }
+-keep class androidx.compose.** { *; }
+-keep class androidx.activity.** { *; }
+-keep class androidx.appcompat.** { *; }
+-keep class androidx.core.** { *; }
+-keep class androidx.fragment.** { *; }
+-keep class androidx.lifecycle.** { *; }
+-keep class com.google.android.material.** { *; }
+
+# Loaded by reflection inside the app or its libraries
+-keep class androidx.media3.** { *; }
+-keep class org.mozilla.javascript.** { *; }
+-keep class org.mozilla.classfile.** { *; }
+-keep class org.schabi.newpipe.extractor.** { *; }
+-keep class org.conscrypt.** { *; }
+
+# Release builds drop verbose/debug/info logging from the app's own code
+# (com.lagradost.api.Log, the plugin logging API, is not touched)
+-assumenosideeffects class android.util.Log {
+    public static int v(...);
+    public static int d(...);
+    public static int i(...);
+}
+
+# Desktop-Java classes referenced by Rhino, Jackson and Ktor code paths that never run on Android
+-dontwarn java.beans.**
+-dontwarn java.lang.management.**
+-dontwarn javax.script.**
+-dontwarn jdk.dynalink.**

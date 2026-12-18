@@ -155,12 +155,19 @@ android {
     buildTypes {
         release {
             isDebuggable = false
-            isMinifyEnabled = false
-            isShrinkResources = false
+            // R8 removes unreachable code but renames nothing (see proguard-rules.pro); plugins
+            // call into the app and its libraries by name (TASKS.md F8)
+            isMinifyEnabled = true
+            isShrinkResources = true
             if (signingConfigs.names.contains("release")) {
                 signingConfig = signingConfigs.getByName("release")
+            } else if (System.getenv("CI") == null) {
+                // Local test builds only: sign with the debug key so the APK can be installed.
+                // Never publish such an APK; the release workflow requires the real key.
+                logger.warn("No release signing config: signing the local release build with the DEBUG key")
+                signingConfig = signingConfigs.getByName("debug")
             } else {
-                logger.warn("No release signing config: the release APK will be unsigned")
+                throw GradleException("Release signing is not configured (SIGNING_* secrets missing)")
             }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
