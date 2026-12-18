@@ -131,21 +131,6 @@ object SettingsUIScreen : SearchableSettings {
                             }
                             return@ListPreference false
                         }),
-                    Preference.PreferenceItem.ListPreference(
-                        preference = settings.ui.layout,
-                        icon = painterResource(R.drawable.responsive_layout_24px),
-                        title = stringResource(R.string.app_layout),
-                        entries = integerArrayResource(R.array.app_layout_values).zip(
-                            stringArrayResource(R.array.app_layout)
-                        ).toMap().toPersistentMap(),
-                        onValueChanged = { newValue ->
-                            settings.ui.layout.set(newValue) // We need to set before we recreate
-                            safe {
-                                activity?.updateTv()
-                                activity?.recreate()
-                            }
-                            return@ListPreference false
-                        }),
                 )
             ),
 
@@ -180,19 +165,9 @@ object SettingsUIScreen : SearchableSettings {
                         icon = painterResource(R.drawable.baseline_theaters_24)
                     ),
                     Preference.PreferenceItem.SwitchPreference(
-                        preference = settings.ui.kitsuPostersEnabled,
-                        title = stringResource(R.string.kitsu_settings),
-                        icon = painterResource(R.drawable.kitsu_icon)
-                    ),
-                    Preference.PreferenceItem.SwitchPreference(
                         preference = settings.ui.castEnabled,
                         title = stringResource(R.string.show_cast_in_details),
                         icon = painterResource(R.drawable.face_24px)
-                    ),
-                    Preference.PreferenceItem.SwitchPreference(
-                        preference = settings.ui.fillersEnabled,
-                        title = stringResource(R.string.show_fillers_settings),
-                        icon = painterResource(R.drawable.skip_next_24px)
                     ),
                     Preference.PreferenceItem.SwitchPreference(
                         preference = settings.ui.showMetadataOverlay,
@@ -205,12 +180,6 @@ object SettingsUIScreen : SearchableSettings {
                         subtitle = stringResource(R.string.tv_layout_clock_settings_des),
                         icon = painterResource(R.drawable.ic_baseline_clock_24),
                         enabled = isLayout(TV),
-                    ),
-                    Preference.PreferenceItem.SwitchPreference(
-                        preference = settings.ui.randomButtonEnabled,
-                        title = stringResource(R.string.random_button_settings),
-                        subtitle = stringResource(R.string.random_button_settings_desc),
-                        icon = painterResource(R.drawable.shuffle_24px)
                     ),
                     Preference.PreferenceItem.ListPreference(
                         preference = settings.ui.confirmExit,
@@ -232,35 +201,12 @@ object SettingsUIScreen : SearchableSettings {
                         title = stringResource(R.string.pref_filter_search_quality),
                         icon = painterResource(R.drawable.filter_alt_24px),
                         entries = SearchQuality.entries.associateWith { stringResource(it.toStringRes()) }),
-                    Preference.PreferenceItem.MultiSelectListPreference(
-                        title = stringResource(R.string.display_subbed_dubbed_settings),
-                        icon = painterResource(R.drawable.audio_capture_24px),
-                        preference = settings.provider.displayDubSub,
-                        entries = mapOf(
-                            DubStatus.None.name to stringResource(R.string.none),
-                            DubStatus.Dubbed.name to stringResource(R.string.app_dubbed_text),
-                            DubStatus.Subbed.name to stringResource(R.string.app_subbed_text),
-                        )),
                     Preference.PreferenceItem.SwitchPreference(
                         preference = settings.ui.bottomTitle,
                         title = stringResource(R.string.bottom_title_settings),
                         subtitle = stringResource(R.string.bottom_title_settings_des),
                         icon = painterResource(R.drawable.title_24px)
                     ),
-                    Preference.PreferenceItem.SliderPreference(
-                        preference = settings.ui.posterSize,
-                        title = stringResource(R.string.poster_size_settings),
-                        subtitle = stringResource(R.string.poster_size_settings_des),
-                        valueRange = 0..15,
-                        icon = painterResource(R.drawable.baseline_grid_view_24),
-                        onValueChanged = { newValue ->
-                            HomeChildItemAdapter.sharedPool.clear()
-                            ParentItemAdapter.sharedPool.clear()
-                            SearchAdapter.sharedPool.clear()
-                            activity?.let { HomeChildItemAdapter.updatePosterSize(it, newValue) }
-                            settings.ui.posterSize.set(newValue)
-                            return@SliderPreference false
-                        }),
                 ),
             ),
             Preference.PreferenceGroup(
@@ -281,14 +227,6 @@ object SettingsUIScreen : SearchableSettings {
                     Preference.PreferenceItem.SwitchPreference(
                         preference = settings.ui.posterShowHd,
                         title = stringResource(R.string.show_hd),
-                    ),
-                    Preference.PreferenceItem.SwitchPreference(
-                        preference = settings.ui.posterShowDub,
-                        title = stringResource(R.string.show_dub),
-                    ),
-                    Preference.PreferenceItem.SwitchPreference(
-                        preference = settings.ui.posterShowSub,
-                        title = stringResource(R.string.show_sub),
                     ),
                 )
             )

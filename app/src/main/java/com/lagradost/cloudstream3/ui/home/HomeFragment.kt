@@ -303,18 +303,31 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(
             )
         }
 
-        private fun getPairList(header: TvtypesChipsBinding) = getPairList(
-            header.homeSelectAnime,
-            header.homeSelectCartoons,
-            header.homeSelectTvSeries,
-            header.homeSelectDocumentaries,
-            header.homeSelectMovies,
-            header.homeSelectAsian,
-            header.homeSelectLivestreams,
-            header.homeSelectTorrents,
-            header.homeSelectNsfw,
-            header.homeSelectOthers
-        )
+        private fun getPairList(header: TvtypesChipsBinding): List<Pair<Chip?, List<TvType>>> {
+            // TV lite (F94): only the Movies, TV series and Asian drama chips, so there are
+            // fewer stops for the remote between the side menu and the content
+            for (chip in listOf(
+                header.homeSelectAnime,
+                header.homeSelectCartoons,
+                header.homeSelectDocumentaries,
+                header.homeSelectLivestreams,
+                header.homeSelectTorrents,
+                header.homeSelectNsfw,
+                header.homeSelectOthers,
+            )) chip.isVisible = false
+            return getPairList(
+                null,
+                null,
+                header.homeSelectTvSeries,
+                null,
+                header.homeSelectMovies,
+                header.homeSelectAsian,
+                null,
+                null,
+                null,
+                null
+            )
+        }
 
         fun validateChips(header: TvtypesChipsBinding?, validTypes: List<TvType>) {
             if (header == null) return
@@ -476,6 +489,8 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(
                     }
                 }
 
+                var focusedList = false
+
                 fun updateList() {
                     DataStoreHelper.homePreference = preSelectedTypes
                     val pinnedp = DataStoreHelper.pinnedProviders.toList()
@@ -520,6 +535,12 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(
                     listView?.setItemChecked(index, true)
                     arrayAdapter.addAll(names)
                     arrayAdapter.notifyDataSetChanged()
+                    // TV lite (F106): the remote starts on the current provider, not on "None"
+                    if (index >= 0) listView?.setSelection(index)
+                    if (!focusedList) {
+                        focusedList = true
+                        listView?.post { listView.requestFocus() }
+                    }
                 }
                 // pin provider on hold
                 listView?.setOnItemLongClickListener { _, _, i, _ ->

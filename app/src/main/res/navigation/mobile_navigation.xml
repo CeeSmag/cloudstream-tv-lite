@@ -72,7 +72,6 @@
             app:argType="boolean" />
     </action>
 
-
     <action
         android:id="@+id/global_to_navigation_settings_plugins"
         app:destination="@id/navigation_settings_plugins"
@@ -208,8 +207,6 @@
         app:popEnterAnim="@anim/enter_anim"
         app:popExitAnim="@anim/exit_anim" />
 
-
-
     <fragment
         android:id="@+id/navigation_home"
         android:name="com.lagradost.cloudstream3.ui.home.HomeFragment"
@@ -300,12 +297,6 @@
         app:popExitAnim="@anim/exit_anim"
         tools:layout="@layout/subtitle_settings" />
 
-
-
-
-
-
-
     <fragment
         android:id="@+id/navigation_results_tv"
         android:name="com.lagradost.cloudstream3.ui.result.ResultFragmentTv"
@@ -378,15 +369,7 @@
         app:exitAnim="@anim/exit_anim"
         app:popEnterAnim="@anim/enter_anim"
         app:popExitAnim="@anim/exit_anim"
-        tools:layout="@layout/fragment_setup_language">
-        <action
-            android:id="@+id/action_navigation_setup_language_to_navigation_setup_provider_languages"
-            app:destination="@id/navigation_setup_provider_languages"
-            app:enterAnim="@anim/enter_anim"
-            app:exitAnim="@anim/exit_anim"
-            app:popEnterAnim="@anim/enter_anim"
-            app:popExitAnim="@anim/exit_anim" />
-    </fragment>
+        tools:layout="@layout/fragment_setup_language" />
 
     <action
         android:id="@+id/action_navigation_global_to_navigation_setup_extensions"
@@ -409,68 +392,6 @@
         app:exitAnim="@anim/exit_anim"
         app:popEnterAnim="@anim/enter_anim"
         app:popExitAnim="@anim/exit_anim"
-        tools:layout="@layout/fragment_setup_extensions">
-        <action
-            android:id="@+id/action_navigation_setup_extensions_to_navigation_setup_provider_languages"
-            app:destination="@id/navigation_setup_provider_languages"
-            app:enterAnim="@anim/enter_anim"
-            app:exitAnim="@anim/exit_anim"
-            app:popEnterAnim="@anim/enter_anim"
-            app:popExitAnim="@anim/exit_anim" />
-        <action
-            android:id="@+id/action_navigation_setup_extensions_to_navigation_setup_media"
-            app:destination="@id/navigation_setup_media"
-            app:enterAnim="@anim/enter_anim"
-            app:exitAnim="@anim/exit_anim"
-            app:popEnterAnim="@anim/enter_anim"
-            app:popExitAnim="@anim/exit_anim" />
-    </fragment>
-
-    <fragment
-        android:id="@+id/navigation_setup_provider_languages"
-        android:name="com.lagradost.cloudstream3.ui.setup.SetupFragmentProviderLanguage"
-        android:layout_height="match_parent"
-        app:enterAnim="@anim/enter_anim"
-        app:exitAnim="@anim/exit_anim"
-        app:popEnterAnim="@anim/enter_anim"
-        app:popExitAnim="@anim/exit_anim"
-        tools:layout="@layout/fragment_setup_provider_languages">
-        <action
-            android:id="@+id/navigation_setup_provider_languages_to_navigation_setup_media"
-            app:destination="@id/navigation_setup_media"
-            app:enterAnim="@anim/enter_anim"
-            app:exitAnim="@anim/exit_anim"
-            app:popEnterAnim="@anim/enter_anim"
-            app:popExitAnim="@anim/exit_anim" />
-    </fragment>
-
-    <fragment
-        android:id="@+id/navigation_setup_media"
-        android:name="com.lagradost.cloudstream3.ui.setup.SetupFragmentMedia"
-        android:layout_height="match_parent"
-        app:enterAnim="@anim/enter_anim"
-        app:exitAnim="@anim/exit_anim"
-        app:popEnterAnim="@anim/enter_anim"
-        app:popExitAnim="@anim/exit_anim"
-        tools:layout="@layout/fragment_setup_media">
-        <action
-            android:id="@+id/navigation_setup_media_to_navigation_setup_layout"
-            app:destination="@id/navigation_setup_layout"
-            app:enterAnim="@anim/enter_anim"
-            app:exitAnim="@anim/exit_anim"
-            app:popEnterAnim="@anim/enter_anim"
-            app:popExitAnim="@anim/exit_anim" />
-    </fragment>
-
-    <fragment
-        android:id="@+id/navigation_setup_layout"
-        android:name="com.lagradost.cloudstream3.ui.setup.SetupFragmentLayout"
-        android:layout_height="match_parent"
-        app:enterAnim="@anim/enter_anim"
-        app:exitAnim="@anim/exit_anim"
-        app:popEnterAnim="@anim/enter_anim"
-        app:popExitAnim="@anim/exit_anim"
-        tools:layout="@layout/fragment_setup_media" />
-
+        tools:layout="@layout/fragment_setup_extensions" />
 
 </navigation>

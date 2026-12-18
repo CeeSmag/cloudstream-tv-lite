@@ -120,9 +120,7 @@ object SettingsFragmentScreen : Screen {
             icon = R.drawable.build_24px,
             subtitle = persistentListOf(
                 R.string.extension_language,
-                R.string.title_downloads,
-                R.string.pref_category_bypass,
-                R.string.pref_category_links
+                R.string.pref_category_bypass
             )
         ),
         SettingsNavigation(
@@ -133,7 +131,6 @@ object SettingsFragmentScreen : Screen {
             subtitle = persistentListOf(
                 R.string.pref_category_subtitles,
                 R.string.pref_category_player_features,
-                R.string.pref_category_gestures,
                 R.string.pref_category_player_layout,
                 R.string.pref_category_cache
             )

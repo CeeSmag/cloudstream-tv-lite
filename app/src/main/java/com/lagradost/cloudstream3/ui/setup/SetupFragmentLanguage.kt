@@ -59,6 +59,11 @@ class SetupFragmentLanguage : BaseFragment<FragmentSetupLanguageBinding>(
                 listview1.adapter = arrayAdapter
                 listview1.choiceMode = AbsListView.CHOICE_MODE_SINGLE
                 if (currentIndex >= 0) listview1.setItemChecked(currentIndex, true)
+                // TV lite (F118): start the remote on the current language, not on the first row
+                listview1.post {
+                    if (currentIndex >= 0) listview1.setSelection(currentIndex)
+                    listview1.requestFocus()
+                }
 
                 listview1.setOnItemClickListener { _, _, selectedLangIndex, _ ->
                     val langTagIETF = tags[selectedLangIndex]
@@ -68,24 +73,35 @@ class SetupFragmentLanguage : BaseFragment<FragmentSetupLanguageBinding>(
                     }
                 }
 
-                nextBtt.setOnClickListener {
-                    // If no plugins go to plugins page
-                    val nextDestination = if (
-                        PluginManager.getPluginsOnline().isEmpty()
-                        && PluginManager.getPluginsLocal().isEmpty()
-                    //&& PREBUILT_REPOSITORIES.isNotEmpty()
-                    ) R.id.action_navigation_global_to_navigation_setup_extensions
-                    else R.id.action_navigation_setup_language_to_navigation_setup_provider_languages
+                // TV lite (F92): setup is this screen and the plugin screen. The provider language,
+                // media type (Movies + TV by default) and layout (always TV) steps are gone.
+                val noPlugins = {
+                    PluginManager.getPluginsOnline().isEmpty() && PluginManager.getPluginsLocal().isEmpty()
+                }
 
-                    findNavController().navigate(
-                        nextDestination,
-                        SetupFragmentExtensions.newInstance(true)
-                    )
+                nextBtt.setOnClickListener {
+                    if (noPlugins()) {
+                        findNavController().navigate(
+                            R.id.action_navigation_global_to_navigation_setup_extensions,
+                            SetupFragmentExtensions.newInstance(true)
+                        )
+                    } else {
+                        setKey(HAS_DONE_SETUP_KEY, true)
+                        findNavController().navigate(R.id.navigation_home)
+                    }
                 }
 
                 skipBtt.setOnClickListener {
                     setKey(HAS_DONE_SETUP_KEY, true)
-                    findNavController().navigate(R.id.navigation_home)
+                    // F119: with no plugins the home page would be empty, so show the plugin screen
+                    if (noPlugins()) {
+                        findNavController().navigate(
+                            R.id.action_navigation_global_to_navigation_setup_extensions,
+                            SetupFragmentExtensions.newInstance(false)
+                        )
+                    } else {
+                        findNavController().navigate(R.id.navigation_home)
+                    }
                 }
             }
         }

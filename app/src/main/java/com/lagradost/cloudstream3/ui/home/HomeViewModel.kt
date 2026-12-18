@@ -14,6 +14,7 @@ import com.lagradost.cloudstream3.CommonActivity.activity
 import com.lagradost.cloudstream3.HomePageList
 import com.lagradost.cloudstream3.LoadResponse
 import com.lagradost.cloudstream3.MainAPI
+import com.lagradost.cloudstream3.TvType
 import com.lagradost.cloudstream3.MainActivity
 import com.lagradost.cloudstream3.SearchResponse
 import com.lagradost.cloudstream3.amap
@@ -500,6 +501,25 @@ class HomeViewModel : ViewModel() {
         loadResult(load.response.url, load.response.apiName, load.response.name, load.action)
     }
 
+    /** TV lite: home providers to start with, in order, from the default Phisher repository */
+    private val DEFAULT_HOME_PROVIDERS = listOf("StreamPlay")
+
+    /**
+     * TV lite: the provider to show on a fresh install. StreamPlay when it is loaded; while its
+     * plugin is installed but still loading, nothing yet (this runs again when plugins load);
+     * otherwise a provider with movies and no anime.
+     */
+    private fun pickDefaultHomeApi(): MainAPI? {
+        val valid = context?.filterProviderByPreferredMedia() ?: return null
+        DEFAULT_HOME_PROVIDERS.firstNotNullOfOrNull { name -> valid.firstOrNull { it.name == name } }
+            ?.let { return it }
+        if (PluginManager.getPluginsOnline().any { it.internalName in DEFAULT_HOME_PROVIDERS }) return null
+        if (!PluginManager.loadedOnlinePlugins) return null
+        return valid.firstOrNull {
+            TvType.Movie in it.supportedTypes && TvType.Anime !in it.supportedTypes
+        } ?: valid.firstOrNull()
+    }
+
     // only save the key if it is from UI, as we don't want internal functions changing the setting
     fun loadAndCancel(
         preferredApiName: String?,
@@ -536,6 +556,15 @@ class HomeViewModel : ViewModel() {
                     if (fromUI) DataStoreHelper.currentHomePage = apiRandom.name
                 }
             } else if (api == null) {
+                // TV lite: on a fresh install nothing is picked yet, which shows an empty home.
+                // Pick a movie/TV provider once the plugins are loaded (changeable with the button).
+                val defaultApi = if (preferredApiName == null) pickDefaultHomeApi() else null
+                if (defaultApi != null) {
+                    DataStoreHelper.currentHomePage = defaultApi.name
+                    loadAndCancel(defaultApi)
+                    reloadAccount()
+                    return@ioSafe
+                }
                 // API is not found aka not loaded or removed, post the loading
                 // progress if waiting for plugins, otherwise nothing
                 if (PluginManager.loadedOnlinePlugins || PluginManager.isSafeMode()) {

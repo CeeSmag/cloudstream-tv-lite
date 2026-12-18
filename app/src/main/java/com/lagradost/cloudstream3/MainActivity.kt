@@ -1872,6 +1872,22 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener {
             }
         }
 
+        // TV Lite (F93): movies and TV series by default, so home, search and the provider list
+        // leave out anime, cartoon, live and other-only providers. Changeable in settings.
+        safe {
+            val prefs = PreferenceManager.getDefaultSharedPreferences(this)
+            val key = getString(R.string.prefer_media_type_key)
+            if (!prefs.contains(key)) {
+                prefs.edit {
+                    putStringSet(
+                        key,
+                        listOf(TvType.Movie, TvType.TvSeries, TvType.AsianDrama)
+                            .map { it.ordinal.toString() }.toSet()
+                    )
+                }
+            }
+        }
+
         try {
             if (getKey<Boolean>(HAS_DONE_SETUP_KEY, false) != true) {
                 navController.navigate(R.id.navigation_setup_language)

@@ -4,7 +4,7 @@ import android.os.Bundle
 import android.view.View
 import androidx.core.view.isVisible
 import androidx.navigation.fragment.findNavController
-import com.lagradost.cloudstream3.APIHolder.apis
+import com.lagradost.cloudstream3.CloudStreamApp.Companion.setKey
 import com.lagradost.cloudstream3.MainActivity.Companion.afterRepositoryLoadedEvent
 import com.lagradost.cloudstream3.R
 import com.lagradost.cloudstream3.databinding.FragmentSetupExtensionsBinding
@@ -33,6 +33,8 @@ class SetupFragmentExtensions : BaseFragment<FragmentSetupExtensionsBinding>(
         }
     }
 
+    private var focusedOnce = false
+
     override fun onResume() {
         super.onResume()
         afterRepositoryLoadedEvent += ::setRepositories
@@ -58,6 +60,18 @@ class SetupFragmentExtensions : BaseFragment<FragmentSetupExtensionsBinding>(
                 binding?.repoRecyclerView?.adapter = RepoAdapter(true, {}, {
                     PluginsViewModel.downloadAll(activity, it, null)
                 }).apply { submitList(repositories.toList()) }
+                // TV lite: start the remote on the repository's "download all" button, and let
+                // DOWN from it go to Done/Next rather than to the nearest button (Previous)
+                binding?.repoRecyclerView?.post {
+                    // Only once: the list is rebuilt when the plugin download finishes
+                    if (focusedOnce) return@post
+                    val first = binding?.repoRecyclerView?.getChildAt(0) ?: return@post
+                    focusedOnce = true
+                    val download = first.findViewById<View>(R.id.action_button)
+                    download?.nextFocusDownId = R.id.next_btt
+                    first.nextFocusDownId = R.id.next_btt
+                    (download ?: first).requestFocus()
+                }
             }
 //            else {
 //                list_repositories?.setOnClickListener {
@@ -80,19 +94,11 @@ class SetupFragmentExtensions : BaseFragment<FragmentSetupExtensionsBinding>(
                 prevBtt.isVisible = isSetup
 
                 nextBtt.setOnClickListener {
-                    // Continue setup
-                    if (isSetup)
-                        if (
-                        // If any available languages
-                            apis.distinctBy { it.lang }.size > 1
-                        ) {
-                            findNavController().navigate(R.id.action_navigation_setup_extensions_to_navigation_setup_provider_languages)
-                        } else {
-                            findNavController().navigate(R.id.action_navigation_setup_extensions_to_navigation_setup_media)
-                        }
-                    else
-                        findNavController().navigate(R.id.navigation_home)
+                    // TV lite (F92): this is the last setup step
+                    if (isSetup) setKey(HAS_DONE_SETUP_KEY, true)
+                    findNavController().navigate(R.id.navigation_home)
                 }
+                if (isSetup) nextBtt.setText(R.string.setup_done)
 
                 prevBtt.setOnClickListener {
                     findNavController().navigate(R.id.navigation_setup_language)

@@ -71,6 +71,20 @@ class PluginsViewModel : ViewModel() {
             return getPluginPath(context, pluginName, repositoryUrl).exists()
         }
 
+        /** TV lite: plugins the owner dropped (decision 1): Ultima, WatchParty, StreamBoost */
+        private val DROPPED_PLUGINS = setOf("Ultima", "WatchParty", "StreamBoost")
+
+        /** The preferred media types by name, as the repository lists them */
+        private fun wantedTvTypeNames(context: Context): Set<String> {
+            val default = setOf(TvType.Movie, TvType.TvSeries, TvType.AsianDrama)
+            val ordinals = PreferenceManager.getDefaultSharedPreferences(context)
+                .getStringSet(context.getString(R.string.prefer_media_type_key), null)
+                ?.mapNotNull { it.toIntOrNull() }
+            val types = ordinals?.mapNotNull { TvType.entries.getOrNull(it) }?.toSet()
+                ?.ifEmpty { null } ?: default
+            return types.map { it.name }.toSet()
+        }
+
         private suspend fun getPlugins(
             repository: RepositoryData,
             canUseCache: Boolean = true
@@ -92,7 +106,15 @@ class PluginsViewModel : ViewModel() {
         fun downloadAll(activity: Activity?, repository: RepositoryData, viewModel: PluginsViewModel?) =
             ioSafe {
                 if (activity == null) return@ioSafe
-                val plugins = getPlugins(repository)
+                // TV lite: "download all" installs only what the preferred media types need
+                // (Movies + TV series + Asian drama by default) and never the dropped plugins
+                val wantedTypes = wantedTvTypeNames(activity)
+                val plugins = getPlugins(repository).filter { wrapper ->
+                    wrapper.plugin.internalName !in DROPPED_PLUGINS &&
+                            wrapper.plugin.tvTypes.orEmpty()
+                                .flatMap { it.split(',') }.map { it.trim() }
+                                .let { types -> types.isEmpty() || types.any { it in wantedTypes } }
+                }
 
                 plugins.filter { pluginWrapper ->
                     !isDownloaded(

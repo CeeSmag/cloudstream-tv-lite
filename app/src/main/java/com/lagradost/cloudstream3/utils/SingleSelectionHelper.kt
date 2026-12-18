@@ -2,6 +2,7 @@ package com.lagradost.cloudstream3.utils
 
 import android.app.Activity
 import android.app.Dialog
+import android.content.Context
 import android.text.Spanned
 import android.view.LayoutInflater
 import android.view.View
@@ -10,6 +11,7 @@ import android.widget.ArrayAdapter
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
+import androidx.appcompat.app.AppCompatDialog
 import androidx.core.view.isGone
 import androidx.core.view.isVisible
 import androidx.core.view.marginLeft
@@ -95,6 +97,9 @@ object SingleSelectionHelper {
         //}
     }
 
+    /** TV lite (F106): a centered dialog for the remote instead of a phone bottom sheet */
+    fun Context.tvDialog(): Dialog = AppCompatDialog(this, R.style.AlertDialogCustom)
+
     fun Activity?.showDialog(
         binding: BottomSelectionDialogBinding,
         dialog: Dialog,
@@ -148,6 +153,8 @@ object SingleSelectionHelper {
         selectedIndex.minOrNull()?.let {
             listView.setSelection(it)
         }
+        // TV lite (F106): the remote starts on the selected item (or the first one)
+        listView.post { listView.requestFocus() }
 
         //  var lastSelectedIndex = if(selectedIndex.isNotEmpty()) selectedIndex.first() else -1
 
@@ -304,7 +311,7 @@ object SingleSelectionHelper {
         )
 
         val builder =
-            BottomSheetDialog(this)
+            tvDialog()
         builder.setContentView(binding.root)
 
         builder.show()
@@ -326,9 +333,9 @@ object SingleSelectionHelper {
         name: String,
         dismissCallback: () -> Unit,
         callback: (Int) -> Unit,
-    ): BottomSheetDialog {
+    ): Dialog {
         val builder =
-            BottomSheetDialog(this)
+            tvDialog()
 
         val binding: BottomSelectionDialogBinding = BottomSelectionDialogBinding.inflate(
             LayoutInflater.from(this)
@@ -359,7 +366,7 @@ object SingleSelectionHelper {
         dismissCallback: () -> Unit,
         callback: (String) -> Unit,
     ) {
-        val builder = BottomSheetDialog(this)
+        val builder = tvDialog()
 
         val binding: BottomInputDialogBinding = BottomInputDialogBinding.inflate(
             LayoutInflater.from(this)
@@ -385,7 +392,7 @@ object SingleSelectionHelper {
         dismissCallback: () -> Unit
     ) {
         val binding = BottomTextDialogBinding.inflate(layoutInflater)
-        val dialog = BottomSheetDialog(this)
+        val dialog = tvDialog()
 
         dialog.setContentView(binding.root)
 

@@ -306,6 +306,7 @@ what the app must keep: if a class is removed, any plugin that uses it crashes o
 - **change:** put all controls in one container and toggle `visibility` (no animation), or one alpha fade on
   the container (≤150 ms). Remove the translate animations. Honor the "reduce animations" switch everywhere (later finding).
 - **gain:** CPU/GPU, smoother video · **risk:** low.
+- **not done (2026-12-18):** this changes `FullScreenPlayer.kt`, and the owner asked to keep the official player code.
 
 ### F34 · Paused "metadata scrim" (logo/backdrop) after 8 s
 - **where:** `FullScreenPlayer.kt` ~L185–230 (`metadataScrim`, 8000 ms `postDelayed`, 500 ms fade); it is TV-only
@@ -408,6 +409,7 @@ what the app must keep: if a class is removed, any plugin that uses it crashes o
   animation) via a single `selector` drawable/`StateListAnimator`. Every screen must show clearly where focus is,
   and focus must land on a sensible first item when a screen opens (`requestFocus` on the first row/button).
 - **gain:** UI · **risk:** none.
+- **partly (2026-12-18):** checked with the remote on setup, home, details, dialogs and settings: every screen shows a white outline on the focused item. Opening focus fixed on setup (F118), the plugin screen, the provider picker and selection lists (F106). No new global style added. After BACK from a settings page, focus returns to the settings search box, not the page you came from.
 
 ## G. Startup (`MainActivity.onCreate`, `MainActivity.kt` ~L1190–1420)
 
@@ -554,6 +556,7 @@ what the app must keep: if a class is removed, any plugin that uses it crashes o
 - **Providers** (4 entries): keep.
 - **gain:** SIZE, UI (short menus are much easier with a remote) · **risk:** low; remove preference *UI* but keep
   read sites working with defaults.
+- **done (2026-12-18):** removed from the menus: General downloads, battery and links sections and "benene"; Player PiP, hold-to-speed-up, rotation, preview seekbar, video software decoding, extra brightness, gestures and buffer sizes; Layout app-layout picker, Kitsu, fillers, random button, sub/dub, poster size and dub/sub badges; Providers sub/dub and test extensions; Updates test extensions. Kept: theme/colour pickers, trailers toggle, backup/restore. The settings keep their default values.
 
 ## J. Layouts and resources
 
@@ -566,6 +569,7 @@ what the app must keep: if a class is removed, any plugin that uses it crashes o
   `fragment_player*.xml`, `fragment_library*.xml`, `layout-port/`). Keep `isLayout()` as a function (plugins
   don't call it, but internal code does) returning `TV`.
 - **gain:** SIZE, CPU (less branching, smaller view trees), fixes the hidden-view focus problem (F44) · **risk:** medium.
+- **partly (2026-12-18):** the layout is fixed to TV (`Globals.updateTv`) and the picker is gone (F60). The PHONE/EMULATOR branches and phone layouts are not deleted (medium risk, little gain now).
 
 ### F62 · ~80 translation folders
 - **where:** `app/src/main/res/values-*` (≈2.8 MB of source XML) plus translated strings in `library`/`shared`
@@ -607,6 +611,7 @@ what the app must keep: if a class is removed, any plugin that uses it crashes o
 - **change:** for the TV build, use no fragment transition animations (or a single 120 ms fade). Remove `rotate_*`
   (loading spinners) in favor of a static/indeterminate system progress bar.
 - **gain:** CPU/GPU, faster-feeling navigation · **risk:** none.
+- **done (2026-12-18):** `enter_anim`, `exit_anim`, `pop_enter` and `pop_exit` are a 120 ms fade only (the 0.9 scale is gone). The `rotate_*` loading spinners are unchanged.
 
 ## K. Home screen (`ui/home/`)
 
@@ -852,6 +857,7 @@ what the app must keep: if a class is removed, any plugin that uses it crashes o
   F87, pre-selected). Drop the layout step (TV only, F61) and the media step (fixed to Movies + TV series). Set the
   preferred-media default to `Movie, TvSeries` so the home and search filters work without asking.
 - **gain:** UI · **risk:** none.
+- **done (2026-12-18):** setup is the language screen and the plugin screen. The provider language, media type and layout steps and their layouts are deleted. Preferred media defaults to Movie + TV series + Asian drama (F93).
 
 ## R. Movies + TV series focus
 
@@ -862,6 +868,7 @@ what the app must keep: if a class is removed, any plugin that uses it crashes o
 - **change:** default to `{Movie, TvSeries, AsianDrama}` (AsianDrama covers K-drama sources such as KisskhProvider,
   OneTouchTV), and with F60 remove the picker. Search only these providers (F74).
 - **gain:** UI, CPU (fewer providers queried) · **risk:** none; plugins still load.
+- **done (2026-12-18):** on first launch `MainActivity` sets `prefer_media_type_key_2` to Movie, TvSeries, AsianDrama when unset (changeable in General settings). "Download all" (`PluginsViewModel.downloadAll`) installs only plugins whose repo types match the preferred media and never Ultima/WatchParty/StreamBoost: 57 of 96 Phisher plugins. Anime providers that also claim Movie in code (Animekhor and others) no longer reach the lists.
 
 ### F94 · Media-type chips on home/search list 11 types
 - **where:** `HomeFragment.kt:295–304` (Movie, TvSeries, Anime/AnimeMovie/OVA, AsianDrama, Cartoon, Documentary, Live,
@@ -869,6 +876,7 @@ what the app must keep: if a class is removed, any plugin that uses it crashes o
 - **change:** keep only Movies / TV Series (and optionally Asian Drama). Fewer focus stops in the D-pad path between
   the nav rail and the content.
 - **gain:** UI · **risk:** none.
+- **done (2026-12-18):** `HomeFragment.getPairList(header)` hides every chip except Movies, TV Series and Asian Dramas (home picker and search).
 
 ## S. Library, quick search and main navigation
 
@@ -983,6 +991,7 @@ what the app must keep: if a class is removed, any plugin that uses it crashes o
 - **change:** on TV, route all of these through the centered `showDialog` (`AlertDialog`) path that already exists
   (L98/L257), with the list scrolled to and focused on the selected item. Remove the sheet animation.
 - **gain:** UI, a little CPU · **risk:** low.
+- **done (2026-12-18):** `SingleSelectionHelper` lists and the details page's loading box use a centered `AppCompatDialog` (`tvDialog()`); the list focuses the selected item. The home provider picker focuses the current provider. The home/search provider pickers stay full-screen sheets (already expanded).
 
 ### F107 · Home "popup" for a provider list and the home provider picker
 - **where:** `HomeFragment.kt` (2 bottom sheets: provider/main-page picker and expanded list popup), `home_select_mainpage.xml`
@@ -1109,6 +1118,7 @@ what the app must keep: if a class is removed, any plugin that uses it crashes o
   language, so the user has to scroll the whole list to get back to it.
 - **change:** request focus on the checked language row (or on **Next**) when the list is shown.
 - **gain:** first launch usable with the remote · **risk:** none.
+- **done (2026-12-18):** the language list focuses the current language; RIGHT goes to Next.
 
 ### F119 · Home after "Skip setup" with no plugins is a black page
 - **where:** `MainActivity` setup routing, `ui/home/HomeFragment.kt`.
@@ -1117,6 +1127,7 @@ what the app must keep: if a class is removed, any plugin that uses it crashes o
 - **change:** when no plugins are installed, go to the extensions setup page right away (the Phisher repo is already
   added), or show a clear "Install plugins" button on the empty home.
 - **gain:** obvious next step for a non-technical user · **risk:** none.
+- **done (2026-12-18):** Skip with no plugins opens the plugin screen. On the plugin screen the download-all button has focus and DOWN goes to Done. Home picks StreamPlay on a fresh install (waits while it loads; otherwise a movie provider without anime), so it is never an empty page.
 
 ### F120 · Keep the upstream anti-ad-injection check; never add an ad SDK
 - **where:** `AppContextUtils.loadCache()` → `JsUnpacker.String.load()` + `FillerEpisodeCheck.toClassDir()/calc()`.
