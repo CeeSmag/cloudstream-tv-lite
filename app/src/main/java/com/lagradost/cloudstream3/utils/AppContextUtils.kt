@@ -47,11 +47,6 @@ import androidx.tvprovider.media.tv.TvContractCompat
 import androidx.tvprovider.media.tv.WatchNextProgram
 import androidx.tvprovider.media.tv.WatchNextProgram.fromCursor
 import androidx.viewpager2.widget.ViewPager2
-import com.google.android.gms.cast.framework.CastContext
-import com.google.android.gms.cast.framework.CastState
-import com.google.android.gms.common.ConnectionResult
-import com.google.android.gms.common.GoogleApiAvailability
-import com.google.android.gms.common.wrappers.Wrappers
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.lagradost.cloudstream3.APIHolder.apis
 import com.lagradost.cloudstream3.AllLanguagesName
@@ -91,8 +86,6 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import okhttp3.Cache
 import java.io.File
-import java.util.concurrent.Executor
-import java.util.concurrent.Executors
 
 object AppContextUtils {
     fun RecyclerView.isRecyclerScrollable(): Boolean {
@@ -702,11 +695,7 @@ object AppContextUtils {
     //private val viewModel: ResultViewModel by activityViewModels()
 
     private fun getResultsId(): Int {
-        return if (Globals.isLayout(Globals.TV or Globals.EMULATOR)) {
-            R.id.global_to_navigation_results_tv
-        } else {
-            R.id.global_to_navigation_results_phone
-        }
+        return R.id.global_to_navigation_results_tv
     }
 
     fun loadResult(
@@ -806,36 +795,6 @@ object AppContextUtils {
         return currentAudioFocusChangeListener
     }
 
-    fun Context.isCastApiAvailable(): Boolean {
-        val isCastApiAvailable =
-            GoogleApiAvailability.getInstance()
-                .isGooglePlayServicesAvailable(applicationContext) == ConnectionResult.SUCCESS
-
-        try {
-            applicationContext?.let {
-                val task = CastContext.getSharedInstance(it) { it.run() }
-                task.result
-            }
-        } catch (e: Exception) {
-            println(e)
-            // Track non-fatal
-            return false
-        }
-
-        return isCastApiAvailable
-    }
-
-    fun Context.isConnectedToChromecast(): Boolean {
-        if (isCastApiAvailable()) {
-            val executor: Executor = Executors.newSingleThreadExecutor()
-            val castContext = CastContext.getSharedInstance(this, executor)
-            if (castContext.result.castState == CastState.CONNECTED) {
-                return true
-            }
-        }
-        return false
-    }
-
     /**
      * Sets the focus to the negative button when in TV and Emulator layout.
      **/
@@ -874,7 +833,7 @@ object AppContextUtils {
     }
 
     fun Context.isAppInstalled(uri: String): Boolean {
-        val pm = Wrappers.packageManager(this)
+        val pm = packageManager
 
         return try {
             pm.getPackageInfo(uri, 0) // PackageManager.GET_ACTIVITIES

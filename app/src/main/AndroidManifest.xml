@@ -74,7 +74,6 @@
         android:required="false" />
 
     <!-- Without the large heap Exoplayer buffering gets reset due to OOM. -->
-    <!--TODO https://stackoverflow.com/questions/41799732/chromecast-button-not-visible-in-android-->
     <application
         android:name=".CloudStreamApp"
         android:allowBackup="true"
@@ -91,10 +90,6 @@
         android:theme="@style/AppTheme"
         android:usesCleartextTraffic="true"
         tools:targetApi="${target_sdk_version}">
-
-        <meta-data
-            android:name="com.google.android.gms.cast.framework.OPTIONS_PROVIDER_CLASS_NAME"
-            android:value="com.lagradost.cloudstream3.utils.CastOptionsProvider" />
 
         <profileable
             android:shell="true"
@@ -276,10 +271,6 @@
             android:name="androidx.work.impl.foreground.SystemForegroundService"
             android:foregroundServiceType="dataSync"
             tools:node="merge" />
-
-        <activity
-            android:name=".ui.ControllerActivity"
-            android:exported="false" />
 
         <service
             android:name=".services.PackageInstallerService"

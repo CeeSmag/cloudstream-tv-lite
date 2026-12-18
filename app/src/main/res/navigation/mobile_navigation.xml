@@ -31,35 +31,6 @@
             app:argType="boolean" />
     </action>
     <action
-        android:id="@+id/global_to_navigation_results_phone"
-        app:destination="@id/navigation_results_phone"
-        app:enterAnim="@anim/enter_anim"
-        app:exitAnim="@anim/exit_anim"
-        app:popEnterAnim="@anim/enter_anim"
-        app:popExitAnim="@anim/exit_anim">
-        <argument
-            android:name="url"
-            app:argType="string" />
-        <argument
-            android:name="apiName"
-            app:argType="string" />
-        <argument
-            android:name="name"
-            app:argType="string" />
-        <argument
-            android:name="startAction"
-            android:defaultValue="0"
-            app:argType="integer" />
-        <argument
-            android:name="startValue"
-            android:defaultValue="0"
-            app:argType="integer" />
-        <argument
-            android:name="restart"
-            android:defaultValue="false"
-            app:argType="boolean" />
-    </action>
-    <action
         android:id="@+id/global_to_navigation_player"
         app:destination="@id/navigation_player"
         app:enterAnim="@anim/enter_anim"
@@ -101,18 +72,6 @@
             app:argType="boolean" />
     </action>
 
-    <action
-        android:id="@+id/global_to_navigation_chrome_subtitles"
-        app:destination="@id/navigation_chrome_subtitles"
-        app:enterAnim="@anim/enter_anim"
-        app:exitAnim="@anim/exit_anim"
-        app:popEnterAnim="@anim/enter_anim"
-        app:popExitAnim="@anim/exit_anim">
-        <argument
-            android:name="hide"
-            android:defaultValue="true"
-            app:argType="boolean" />
-    </action>
 
     <action
         android:id="@+id/global_to_navigation_settings_plugins"
@@ -146,13 +105,6 @@
         <action
             android:id="@+id/action_navigation_settings_player_to_navigation_subtitles"
             app:destination="@id/navigation_subtitles"
-            app:enterAnim="@anim/enter_anim"
-            app:exitAnim="@anim/exit_anim"
-            app:popEnterAnim="@anim/enter_anim"
-            app:popExitAnim="@anim/exit_anim" />
-        <action
-            android:id="@+id/action_navigation_settings_player_to_navigation_chrome_subtitles"
-            app:destination="@id/navigation_chrome_subtitles"
             app:enterAnim="@anim/enter_anim"
             app:exitAnim="@anim/exit_anim"
             app:popEnterAnim="@anim/enter_anim"
@@ -425,16 +377,6 @@
         app:popExitAnim="@anim/exit_anim"
         tools:layout="@layout/subtitle_settings" />
 
-    <fragment
-        android:id="@+id/navigation_chrome_subtitles"
-        android:name="com.lagradost.cloudstream3.ui.subtitles.ChromecastSubtitlesFragment2"
-        android:layout_height="match_parent"
-        android:label="@string/chromecast_subtitles_settings"
-        app:enterAnim="@anim/enter_anim"
-        app:exitAnim="@anim/exit_anim"
-        app:popEnterAnim="@anim/enter_anim"
-        app:popExitAnim="@anim/exit_anim"
-        tools:layout="@layout/chromecast_subtitle_settings" />
 
     <fragment
         android:id="@+id/navigation_quick_search"
@@ -484,30 +426,6 @@
         app:popExitAnim="@anim/exit_anim">
     </action>
 
-    <fragment
-        android:id="@+id/navigation_results_phone"
-        android:name="com.lagradost.cloudstream3.ui.result.ResultTrailerPlayer"
-        android:layout_height="match_parent"
-        app:enterAnim="@anim/enter_anim"
-        app:exitAnim="@anim/exit_anim"
-        app:popEnterAnim="@anim/enter_anim"
-        app:popExitAnim="@anim/exit_anim"
-        tools:layout="@layout/fragment_result_swipe">
-        <action
-            android:id="@+id/action_navigation_results_phone_to_navigation_quick_search"
-            app:destination="@id/navigation_quick_search"
-            app:enterAnim="@anim/enter_anim"
-            app:exitAnim="@anim/exit_anim"
-            app:popEnterAnim="@anim/enter_anim"
-            app:popExitAnim="@anim/exit_anim" />
-        <action
-            android:id="@+id/action_navigation_results_phone_to_navigation_player"
-            app:destination="@id/navigation_player"
-            app:enterAnim="@anim/enter_anim"
-            app:exitAnim="@anim/exit_anim"
-            app:popEnterAnim="@anim/enter_anim"
-            app:popExitAnim="@anim/exit_anim" />
-    </fragment>
 
     <fragment
         android:id="@+id/navigation_results_tv"
@@ -517,7 +435,7 @@
         app:exitAnim="@anim/exit_anim"
         app:popEnterAnim="@anim/enter_anim"
         app:popExitAnim="@anim/exit_anim"
-        tools:layout="@layout/fragment_result_swipe">
+        tools:layout="@layout/fragment_result_tv">
         <action
             android:id="@+id/action_navigation_results_tv_to_navigation_quick_search"
             app:destination="@id/navigation_quick_search"
@@ -542,7 +460,7 @@
         app:exitAnim="@anim/exit_anim"
         app:popEnterAnim="@anim/enter_anim"
         app:popExitAnim="@anim/exit_anim"
-        tools:layout="@layout/fragment_result_swipe">
+        tools:layout="@layout/fragment_result_tv">
         <action
             android:id="@+id/action_navigation_results_to_navigation_quick_search"
             app:destination="@id/navigation_quick_search"

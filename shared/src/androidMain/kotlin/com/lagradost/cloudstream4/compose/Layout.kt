@@ -28,15 +28,9 @@ value class DeviceLayout(private val value: Int) {
                 "AFT"
             ) || model.contains("firestick") || model.contains("fire tv") || model.contains("chromecast")
         }
-        internal fun layoutToFlag(context : Context, from : Int): DeviceLayout {
-            return when(from) {
-                -1 -> if (isAutoTv(context)) TV else PHONE
-                0 -> PHONE
-                1 -> TV
-                2 -> EMULATOR
-                else -> PHONE
-            }
-        }
+        /** TV Lite is TV-only: always the TV layout. */
+        @Suppress("UNUSED_PARAMETER")
+        internal fun layoutToFlag(context : Context, from : Int): DeviceLayout = TV
     }
 }
 
