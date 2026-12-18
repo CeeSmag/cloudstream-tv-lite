@@ -1126,6 +1126,16 @@ what the app must keep: if a class is removed, any plugin that uses it crashes o
 - **change:** none. Keep `FillerEpisodeCheck.toClassDir` when trimming fillers (F78), and do not add ad libraries.
 - **gain:** — · **risk:** app freezes if an ad SDK is ever added.
 
+### F121 · Source order ignores what the device can decode
+- **where:** link sorting / source priority (`ui/player/source_priority/`, `GeneratorPlayer` auto-select).
+- **seen:** on the emulator, "Bad Day" (4K HDHUB) started with a 4 GB H.265 10-bit source, failed with
+  `MediaCodec CodecException 0xe`, then fell back to an AV1 source. Low-end TV boxes often lack AV1 and 10-bit HEVC
+  decoders, and 4K files waste bandwidth on a 1080p screen.
+- **change:** at link-sort time, rank down sources whose name says AV1 / 10bit / HEVC / x265 / 2160p / 4K when
+  `MediaCodecList` has no matching hardware decoder (checked once and cached), and prefer H.264 1080p/720p.
+  Keep the user's manual source choice.
+- **gain:** fewer failed starts, less buffering · **risk:** low (ordering only).
+
 ---
 
 ## Decisions (owner, 2026-12-18)
