@@ -833,6 +833,10 @@
     <string name="installed_plugins">Installed plugins</string>
     <string name="tunneled_playback">Tunneled playback</string>
     <string name="tunneled_playback_desc">Tunneled playback may improve stuttering on 4k videos, but may also cause playback issues on unsupported devices</string>
-    <string name="video_not_supported_device">This TV cannot play this video format (10-bit, HDR or 4K). Trying the next source.</string>
     <string name="torrent_not_supported">Torrent links are not supported in this version</string>
+    <string name="source_health_software_decoder">This TV has no hardware decoder for this video, so it would stutter or look broken.</string>
+    <string name="source_health_unsupported">This TV cannot play the video in this source.</string>
+    <string name="source_health_stalled">This source stopped loading.</string>
+    <string name="source_health_dropping_frames">This source is too heavy for this TV and keeps skipping frames.</string>
+    <string name="source_health_last_source">No other sources left, so it keeps playing.</string>
 </resources>

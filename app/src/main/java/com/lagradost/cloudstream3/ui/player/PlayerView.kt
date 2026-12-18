@@ -682,6 +682,15 @@ class PlayerView @JvmOverloads constructor(
             }
         }
 
+        // TV lite: a source that plays badly is skipped, but the last one is kept playing
+        if (exception is UnhealthySourceException && callbacks?.hasNextMirror() != true) {
+            showToast(
+                "${exception.message}\n${context.getString(R.string.source_health_last_source)}",
+                Toast.LENGTH_LONG
+            )
+            return
+        }
+
         when (exception) {
             is PlaybackException -> {
                 val msg = exception.message ?: ""

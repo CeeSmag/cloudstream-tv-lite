@@ -1432,6 +1432,8 @@ class CS3IPlayer : IPlayer {
             }
 
             LiveHelper.registerPlayer(exoPlayer)
+            // TV lite: move to the next source when this one plays badly without an error
+            exoPlayer?.let { exo -> SourceHealthCheck.attach(exo) { event(ErrorEvent(it)) } }
 
             exoPlayer?.addListener(object : Player.Listener {
                 override fun onTracksChanged(tracks: Tracks) {
