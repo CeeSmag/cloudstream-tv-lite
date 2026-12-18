@@ -505,7 +505,6 @@ class HomeParentItemAdapterPreview(
         fun bind() = Unit
 
         init {
-            previewViewpager.setPageTransformer(HomeScrollTransformer())
 
             previewViewpager.adapter = previewAdapter
             resumeRecyclerView.adapter = resumeAdapter

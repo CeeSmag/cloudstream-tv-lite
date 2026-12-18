@@ -29,7 +29,7 @@ import coil3.request.crossfade
 import coil3.util.DebugLogger
 import com.lagradost.cloudstream3.BuildConfig
 import com.lagradost.cloudstream3.USER_AGENT
-import com.lagradost.cloudstream3.network.buildDefaultClient
+import com.lagradost.cloudstream3.app
 import okio.Path.Companion.toOkioPath
 import java.io.File
 import java.nio.ByteBuffer
@@ -39,26 +39,32 @@ object ImageLoader {
     internal fun buildImageLoader(context: PlatformContext): ImageLoader {
         val isBrokenHardware = hasPotentialBrokenHardware()
         return ImageLoader.Builder(context)
-            .crossfade(200)
+            .crossfade(false) // no 200 ms fade on every poster while scrolling with the D-pad (TASKS.md F41)
             .allowHardware(SDK_INT >= 28 && !isBrokenHardware)
             .diskCachePolicy(CachePolicy.ENABLED)
             .networkCachePolicy(CachePolicy.ENABLED)
             .memoryCache {
-                MemoryCache.Builder().maxSizePercent(context, 0.1)//10 % of heap for mem-cache
+                // 10 % of the normal heap class (not largeHeap), capped for low-RAM boxes (TASKS.md F42)
+                val profile = DeviceProfile.get(context)
+                val capMb = if (profile.isLowRam) 24 else 48
+                val sizeMb = (profile.memoryClassMb / 10).coerceIn(8, capMb)
+                MemoryCache.Builder().maxSizeBytes(sizeMb * 1024L * 1024L)
                     .strongReferencesEnabled(false)
                     .build()
             }
             .diskCache {
                 DiskCache.Builder()
                     .directory(context.cacheDir.resolve("cs3_image_cache").toOkioPath())
-                    .maxSizeBytes(512L * 1024 * 1024) // 512 MB
-                    .maxSizePercent(0.04) // max 4% of storage for disk caching
+                    .maxSizePercent(0.02) // 2 % of storage...
+                    .maximumMaxSizeBytes(150L * 1024 * 1024) // ...but at most 150 MB
                     .build()
             }
             /** Pass interceptors with care, unnecessary passing tokens to servers
             or image hosting services causes unauthorized exceptions **/
             .components {
-                add(OkHttpNetworkFetcherFactory(callFactory = { buildDefaultClient(context) }))
+                // Share the app's OkHttp client (one connection pool and dispatcher), without its
+                // HTTP cache: Coil keeps its own disk cache (TASKS.md F39)
+                add(OkHttpNetworkFetcherFactory(callFactory = { app.baseClient.newBuilder().cache(null).build() }))
                 if (isBrokenHardware) {
                     add(BitmapFactoryDecoder.Factory())
                 } // sw decoder

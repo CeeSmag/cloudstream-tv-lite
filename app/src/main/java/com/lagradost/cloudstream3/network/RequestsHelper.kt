@@ -16,6 +16,19 @@ import java.io.File
 import java.io.IOException
 import java.security.Security
 
+@Volatile
+private var conscryptInstalled = false
+
+/** Conscrypt (modern TLS on old Android) is inserted once per process, not on every client build (TASKS.md F40). */
+private fun installConscryptOnce() {
+    if (conscryptInstalled) return
+    synchronized(Conscrypt::class.java) {
+        if (conscryptInstalled) return
+        safe { Security.insertProviderAt(Conscrypt.newProvider(), 1) }
+        conscryptInstalled = true
+    }
+}
+
 // Backwards compatible constructor, mark as deprecated later
 fun Requests.initClient(context: Context) {
     this.baseClient = buildDefaultClient(context)
@@ -34,8 +47,8 @@ fun buildDefaultClient(context: Context): OkHttpClient {
 
 /** Only use ignoreSSL if you know what you are doing*/
 fun buildDefaultClient(context: Context, ignoreSSL: Boolean = false): OkHttpClient {
-    safe { Security.insertProviderAt(Conscrypt.newProvider(), 1) }
-    
+    installConscryptOnce()
+
     val settingsManager = PreferenceManager.getDefaultSharedPreferences(context)
     val dns = settingsManager.getInt(context.getString(R.string.dns_key), 0)
     val baseClient = OkHttpClient.Builder()

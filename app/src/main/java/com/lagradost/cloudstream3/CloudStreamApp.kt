@@ -12,6 +12,8 @@ import androidx.fragment.app.FragmentActivity
 import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
+import com.lagradost.cloudstream3.ui.clearPools
+import com.lagradost.cloudstream3.mvvm.logError
 import com.lagradost.api.setContext
 import com.lagradost.cloudstream3.BuildConfig
 import com.lagradost.cloudstream3.mvvm.safe
@@ -84,6 +86,32 @@ class CloudStreamApp : Application(), SingletonImageLoader.Factory {
         }
 
         AppDebug.isDebug = BuildConfig.DEBUG
+    }
+
+    /** Free caches when Android asks for memory (TASKS.md F111). */
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        try {
+            @Suppress("DEPRECATION")
+            val uiHidden = level >= android.content.ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN
+            @Suppress("DEPRECATION")
+            val runningLow = level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW
+            if (uiHidden || runningLow) {
+                SingletonImageLoader.get(this).memoryCache?.let { cache ->
+                    if (uiHidden) cache.clear() else cache.trimToSize(cache.maxSize / 2)
+                }
+            }
+            if (uiHidden) {
+                com.lagradost.cloudstream3.ui.home.HomeChildItemAdapter.sharedPool.clearPools()
+                com.lagradost.cloudstream3.ui.home.ParentItemAdapter.sharedPool.clearPools()
+                com.lagradost.cloudstream3.ui.search.SearchAdapter.sharedPool.clearPools()
+                com.lagradost.cloudstream3.ui.result.EpisodeAdapter.sharedPool.clearPools()
+                com.lagradost.cloudstream3.ui.result.ActorAdaptor.sharedPool.clearPools()
+                com.lagradost.cloudstream3.ui.result.ImageAdapter.sharedPool.clearPools()
+            }
+        } catch (t: Throwable) {
+            logError(t)
+        }
     }
 
     override fun attachBaseContext(base: Context?) {

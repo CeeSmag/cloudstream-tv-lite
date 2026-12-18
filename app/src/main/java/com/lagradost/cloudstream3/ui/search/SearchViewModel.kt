@@ -24,6 +24,11 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
+import com.lagradost.cloudstream3.CloudStreamApp
+import com.lagradost.cloudstream3.utils.DeviceProfile
+import java.util.concurrent.atomic.AtomicLong
 
 
 data class ExpandableSearchList(
@@ -63,6 +68,10 @@ class SearchViewModel : ViewModel() {
      * Maps provider name to search list.
      * @see [HomeViewModel.expandable] */
     private val expandableSearches: MutableMap<String, ExpandableSearchList> = mutableMapOf()
+
+    /** A copy of the results, so the UI never reads the map while a provider is writing to it. */
+    private fun searchSnapshot(): Map<String, ExpandableSearchList> =
+        synchronized(expandableSearches) { LinkedHashMap(expandableSearches) }
 
     private var currentSearchIndex = 0
     private var onGoingSearch: Job? = null
@@ -154,7 +163,7 @@ class SearchViewModel : ViewModel() {
         )
     }
 
-    private fun bundleSearch(lists: MutableMap<String, ExpandableSearchList>): ExpandableSearchList {
+    private fun bundleSearch(lists: Map<String, ExpandableSearchList>): ExpandableSearchList {
         if (lists.size == 1) {
             return lists.values.first()
         }
@@ -214,24 +223,39 @@ class SearchViewModel : ViewModel() {
             lastQuery = query
 
             withContext(Dispatchers.IO) { // This interrupts UI otherwise
+                // Only a few providers scrape at the same time, so a 4-core TV box stays responsive,
+                // and the UI list is refreshed at most every 300 ms (TASKS.md F74, F75)
+                val lowRam = CloudStreamApp.context?.let { DeviceProfile.isLowRam(it) } == true
+                val limiter = Semaphore(if (lowRam) 3 else 5)
+                val lastPost = AtomicLong(0L)
                 repos.filter { a ->
                     (ignoreSettings || (providersActive.isEmpty() || providersActive.contains(a.name))) && (!isQuickSearch || a.hasQuickSearch)
-                }.amap { a -> // Parallel
-                    val search = if (isQuickSearch) a.quickSearch(query) else a.search(query, 1)
+                }.amap { a -> // Parallel, but limited
+                    val search = limiter.withPermit {
+                        if (currentSearchIndex != currentIndex) return@amap
+                        if (isQuickSearch) a.quickSearch(query) else a.search(query, 1)
+                    }
                     if (currentSearchIndex != currentIndex) return@amap
                     if (search is Resource.Success) {
                         val searchValue = search.value
-                        expandableSearches[a.name] =
-                            ExpandableSearchList(searchValue.items, 1, searchValue.hasNext)
+                        synchronized(expandableSearches) {
+                            expandableSearches[a.name] =
+                                ExpandableSearchList(searchValue.items, 1, searchValue.hasNext)
+                        }
                     }
 
-                    _currentSearch.postValue(expandableSearches)
+                    val now = System.currentTimeMillis()
+                    val last = lastPost.get()
+                    if (now - last >= 300 && lastPost.compareAndSet(last, now)) {
+                        _currentSearch.postValue(searchSnapshot())
+                    }
                 }
 
                 if (currentSearchIndex != currentIndex) return@withContext // this should prevent rewrite of existing data bug
 
-                _currentSearch.postValue(expandableSearches)
-                val list = bundleSearch(expandableSearches)
+                val snapshot = searchSnapshot()
+                _currentSearch.postValue(snapshot)
+                val list = bundleSearch(snapshot)
 
                 _searchResponse.postValue(Resource.Success(list))
             }

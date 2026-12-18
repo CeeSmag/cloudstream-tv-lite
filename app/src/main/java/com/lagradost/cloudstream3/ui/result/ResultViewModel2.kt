@@ -2180,6 +2180,20 @@ class ResultViewModel2 : ViewModel() {
         return ResumeWatchingStatus(progress = progress, isMovie = isMovie, result = episode)
     }
 
+    private val _hasTrailers: MutableLiveData<Boolean> = MutableLiveData(false)
+    /** True when the page has trailers that can be extracted on demand. */
+    val hasTrailers: LiveData<Boolean> = _hasTrailers
+    private var trailerJob: Job? = null
+
+    fun isLoadingTrailers(): Boolean = trailerJob?.isActive == true
+
+    /** Extracts the trailers of the current page; the result arrives in [trailers]. */
+    fun loadTrailersOnDemand() {
+        if (trailerJob?.isActive == true) return
+        val response = currentResponse ?: return
+        trailerJob = loadTrailers(response)
+    }
+
     private fun loadTrailers(loadResponse: LoadResponse) = ioSafe {
         _trailers.postValue(
             getTrailers(
@@ -2433,8 +2447,11 @@ class ResultViewModel2 : ViewModel() {
                             cacheTime = System.currentTimeMillis(),
                         )
                     )
-                    if (loadTrailers)
-                        loadTrailers(data.value)
+                    // Trailers are only extracted when the trailer button is pressed (TASKS.md F77)
+                    trailerJob?.cancel()
+                    trailerJob = null
+                    _trailers.postValue(emptyList())
+                    _hasTrailers.postValue(loadTrailers && data.value.trailers.isNotEmpty())
                     postSuccessful(
                         data.value,
                         mainId,

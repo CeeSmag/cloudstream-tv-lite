@@ -23,6 +23,8 @@ import com.lagradost.cloudstream3.DubStatus
 import com.lagradost.cloudstream3.LoadResponse
 import com.lagradost.cloudstream3.MainActivity.Companion.afterPluginsLoadedEvent
 import com.lagradost.cloudstream3.R
+import com.lagradost.cloudstream3.CommonActivity.showToast
+import com.lagradost.cloudstream3.utils.ExtractorLink
 import com.lagradost.cloudstream3.SearchResponse
 import com.lagradost.cloudstream3.databinding.FragmentResultTvBinding
 import com.lagradost.cloudstream3.mvvm.Resource
@@ -68,6 +70,8 @@ import com.lagradost.cloudstream3.utils.txt
 class ResultFragmentTv : BaseFragment<FragmentResultTvBinding>(
     BindingCreator.Inflate(FragmentResultTvBinding::inflate)
 ) {
+    private var playTrailerWhenReady = false
+
 
     private lateinit var viewModel: ResultViewModel2
 
@@ -539,24 +543,47 @@ class ResultFragmentTv : BaseFragment<FragmentResultTvBinding>(
             }
         }
 
-        observe(viewModel.trailers) { trailersLinks ->
-            context?.updateHasTrailers()
-            if (!LoadResponse.isTrailersEnabled) return@observe
-            val extractedTrailerLinks = trailersLinks.flatMap { it.mirros }
+        // Trailers are extracted only when the button is pressed (TASKS.md F77)
+        fun playTrailer(links: List<ExtractorLink>) {
+            activity.navigate(
+                R.id.global_to_navigation_player, GeneratorPlayer.newInstance(
+                    ExtractorLinkGenerator(links, emptyList()), 0
+                )
+            )
+        }
+
+        fun extractedTrailerLinks(): List<ExtractorLink> =
+            viewModel.trailers.value.orEmpty().flatMap { it.mirros }
                 .map { (extractedTrailerLink, _) -> extractedTrailerLink }
-            binding.apply {
-                resultPlayTrailer.isGone = extractedTrailerLinks.isEmpty()
-                resultPlayTrailerButton.setOnClickListener {
-                    if (extractedTrailerLinks.isEmpty()) return@setOnClickListener
-                    activity.navigate(
-                        R.id.global_to_navigation_player, GeneratorPlayer.newInstance(
-                            ExtractorLinkGenerator(
-                                extractedTrailerLinks,
-                                emptyList()
-                            ), 0
-                        )
-                    )
-                }
+
+        observe(viewModel.hasTrailers) { hasTrailers ->
+            context?.updateHasTrailers()
+            binding.resultPlayTrailer.isGone = !(hasTrailers && LoadResponse.isTrailersEnabled)
+        }
+
+        binding.resultPlayTrailerButton.setOnClickListener {
+            val links = extractedTrailerLinks()
+            if (links.isNotEmpty()) {
+                playTrailer(links)
+            } else {
+                playTrailerWhenReady = true
+                showToast(R.string.loading)
+                viewModel.loadTrailersOnDemand()
+            }
+        }
+
+        observe(viewModel.trailers) { _ ->
+            if (!playTrailerWhenReady) return@observe
+            val links = extractedTrailerLinks()
+            if (viewModel.hasTrailers.value != true) return@observe
+            // An empty list is also posted when a page loads; wait for the extraction to finish
+            if (links.isEmpty() && viewModel.isLoadingTrailers()) return@observe
+            playTrailerWhenReady = false
+            if (links.isEmpty()) {
+                showToast(R.string.no_links_found_toast)
+                binding.resultPlayTrailer.isGone = true
+            } else {
+                playTrailer(links)
             }
         }
 

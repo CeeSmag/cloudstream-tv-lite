@@ -51,13 +51,15 @@ actual class WebViewResolver actual constructor(
 
         @JvmName("getWebViewUserAgent1")
         fun getWebViewUserAgent(): String? {
+            // WebSettings.getDefaultUserAgent reads the string without creating (and leaking) a
+            // whole WebView, and works off the main thread (TASKS.md F103)
             return webViewUserAgent ?: (getContext() as? Context)?.let { ctx ->
-                runBlocking {
-                    mainWork {
-                        WebView(ctx).settings.userAgentString.also { userAgent ->
-                            webViewUserAgent = userAgent
-                        }
-                    }
+                try {
+                    android.webkit.WebSettings.getDefaultUserAgent(ctx)
+                } catch (_: Throwable) {
+                    null
+                }?.also { userAgent ->
+                    webViewUserAgent = userAgent
                 }
             }
         }

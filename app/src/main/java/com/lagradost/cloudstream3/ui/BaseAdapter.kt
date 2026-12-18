@@ -32,6 +32,13 @@ abstract class NoStateAdapter<T : Any>(
 fun newSharedPool(lambda: RecyclerView.RecycledViewPool.() -> Unit = { }): Pair<WeakHashMap<Context, RecyclerView.RecycledViewPool>, RecyclerView.RecycledViewPool.() -> Unit> =
     WeakHashMap<Context, RecyclerView.RecycledViewPool>() to lambda
 
+/** Drops the views kept in a shared pool (used when Android asks the app to free memory). */
+fun Pair<WeakHashMap<Context, RecyclerView.RecycledViewPool>, RecyclerView.RecycledViewPool.() -> Unit>.clearPools() {
+    synchronized(first) {
+        first.values.forEach { it.clear() }
+    }
+}
+
 /** Sets the shared pool of the recyclerview */
 fun RecyclerView.setRecycledViewPool(pool: Pair<WeakHashMap<Context, RecyclerView.RecycledViewPool>, RecyclerView.RecycledViewPool.() -> Unit>) {
     val ctx = context ?: return

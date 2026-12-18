@@ -38,6 +38,7 @@ import com.lagradost.cloudstream3.utils.AppContextUtils.filterHomePageListByFilm
 import com.lagradost.cloudstream3.utils.AppContextUtils.filterProviderByPreferredMedia
 import com.lagradost.cloudstream3.utils.AppContextUtils.filterSearchResultByFilmQuality
 import com.lagradost.cloudstream3.utils.AppContextUtils.loadResult
+import com.lagradost.cloudstream3.utils.DeviceProfile
 import com.lagradost.cloudstream3.utils.Coroutines.ioSafe
 import com.lagradost.cloudstream3.utils.DOWNLOAD_HEADER_CACHE
 import com.lagradost.cloudstream3.utils.DOWNLOAD_HEADER_CACHE_BACKUP
@@ -375,15 +376,19 @@ class HomeViewModel : ViewModel() {
                                 context?.filterSearchResultByFilmQuality(currentList.shuffled())
                                     ?: currentList.shuffled()
 
+                            _randomItems.postValue(randomItems)
+                            currentShuffledList = randomItems
+
+                            // Show the rows first; the hero banner needs full detail-page loads,
+                            // so fill it afterwards (TASKS.md F67)
+                            _page.postValue(Resource.Success(expandable))
+
                             updatePreviewResponses(
                                 previewResponses,
                                 previewResponsesAdded,
                                 randomItems,
-                                3
+                                if (context?.let { DeviceProfile.isLowRam(it) } == true) 2 else 3
                             )
-
-                            _randomItems.postValue(randomItems)
-                            currentShuffledList = randomItems
                         }
                     }
                     if (previewResponses.isEmpty()) {

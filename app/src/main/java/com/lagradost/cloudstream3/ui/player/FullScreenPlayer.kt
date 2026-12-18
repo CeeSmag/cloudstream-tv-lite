@@ -232,6 +232,8 @@ open class FullScreenPlayer : AbstractPlayerFragment<FragmentPlayerBinding>(
     }
 
     override fun onDestroyView() {
+        heldSeekHandler.removeCallbacks(commitHeldSeekRunnable)
+        pendingSeekDeltaMs = 0L
         playerHostView?.releaseOverlayLayoutListener()
         playerBinding = null
         super.onDestroyView()
@@ -1309,6 +1311,56 @@ open class FullScreenPlayer : AbstractPlayerFragment<FragmentPlayerBinding>(
         return true
     }
 
+    // Held D-pad LEFT/RIGHT: add up the jumps and seek once on release (TASKS.md F37).
+    // The first press still seeks at once; only key repeats are collected.
+    private var pendingSeekDeltaMs = 0L
+    private val heldSeekHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private val commitHeldSeekRunnable = Runnable { commitHeldSeek() }
+
+    /** Signed seek step for a D-pad key in the current player state, or null if the key should not seek. */
+    private fun dpadSeekStep(keyCode: Int): Long? {
+        val sign = when (keyCode) {
+            KeyEvent.KEYCODE_DPAD_LEFT -> -1L
+            KeyEvent.KEYCODE_DPAD_RIGHT -> 1L
+            else -> return null
+        }
+        return if (!isShowing && !isLocked && !isShowingEpisodeOverlay) {
+            sign * androidTVInterfaceOffSeekTime
+        } else if (playerBinding?.playerPausePlay?.isFocused == true) {
+            sign * androidTVInterfaceOnSeekTime
+        } else null
+    }
+
+    private fun queueHeldSeek(stepMs: Long) {
+        pendingSeekDeltaMs += stepMs
+        val position = player.getPosition() ?: 0L
+        val duration = player.getDuration()?.takeIf { it > 0 } ?: Long.MAX_VALUE
+        val target = (position + pendingSeekDeltaMs).coerceIn(0L, duration)
+        val delta = target - position
+        onSeekPreviewText(
+            "${formatSeekTime(target)} [${if (delta >= 0) "+" else "-"}${formatSeekTime(kotlin.math.abs(delta))}]"
+        )
+        // Fallback in case the key-up event never arrives
+        heldSeekHandler.removeCallbacks(commitHeldSeekRunnable)
+        heldSeekHandler.postDelayed(commitHeldSeekRunnable, 600)
+    }
+
+    private fun commitHeldSeek() {
+        heldSeekHandler.removeCallbacks(commitHeldSeekRunnable)
+        val delta = pendingSeekDeltaMs
+        pendingSeekDeltaMs = 0L
+        if (delta != 0L) player.seekTime(delta)
+        onSeekPreviewText(null)
+    }
+
+    private fun formatSeekTime(ms: Long): String {
+        val total = ms / 1000L
+        val h = total / 3600L
+        val m = (total % 3600L) / 60L
+        val sec = total % 60L
+        return if (h > 0) "%d:%02d:%02d".format(h, m, sec) else "%02d:%02d".format(m, sec)
+    }
+
     private fun handleKeyEvent(event: KeyEvent, hasNavigated: Boolean): Boolean {
         if (event.action == KeyEvent.ACTION_DOWN) {
             onPlayerInteraction()
@@ -1319,6 +1371,19 @@ open class FullScreenPlayer : AbstractPlayerFragment<FragmentPlayerBinding>(
             return false
         }
         val keyCode = event.keyCode
+
+        if (keyCode == KeyEvent.KEYCODE_DPAD_LEFT || keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) {
+            if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount > 0) {
+                val step = dpadSeekStep(keyCode)
+                if (step != null) {
+                    queueHeldSeek(step)
+                    return true
+                }
+            } else if (event.action == KeyEvent.ACTION_UP && pendingSeekDeltaMs != 0L) {
+                commitHeldSeek()
+                return true
+            }
+        }
 
         if (event.action == KeyEvent.ACTION_DOWN) {
             val value = handleKeyDownEvent(keyCode)

@@ -277,7 +277,6 @@ class LibraryFragment : BaseFragment<FragmentLibraryBinding>(
             activity?.showPluginSelectionDialog(syncName.name, syncName)
         }
 
-        binding.viewpager.setPageTransformer(LibraryScrollTransformer())
 
         binding.viewpager.adapter = ViewpagerAdapter(
             { isScrollingDown: Boolean ->
