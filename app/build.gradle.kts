@@ -272,9 +272,7 @@ dependencies {
     implementation(libs.palette.ktx) // Palette for Images -> Colors
     implementation(libs.tvprovider)
     implementation(libs.overlappingpanels) // Gestures
-    implementation(libs.biometric) // Fingerprint Authentication
     implementation(libs.previewseekbar.media3) // SeekBar Preview
-    implementation(libs.qrcode.kotlin) // QR Code for PIN Auth on TV
 
     // Extensions & Other Libs
     implementation(libs.jsoup) // HTML Parser
@@ -290,8 +288,7 @@ dependencies {
     implementation("com.google.code.gson:gson:2.11.0")
 
 
-    // Downloading & Networking
-    implementation(libs.work.runtime.ktx)
+    // Networking
     implementation(libs.nicehttp) // HTTP Lib
 
     implementation(libs.bundles.compose)

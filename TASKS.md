@@ -1101,6 +1101,23 @@ what the app must keep: if a class is removed, any plugin that uses it crashes o
   removal step (especially F2, F8, F91, F101).
 - **gain:** catches plugin breakage early · **risk:** none.
 
+## AB. Found while testing on the TV emulator (API 36, 1080p, leanback)
+
+### F118 · Setup wizard opens with nothing focused
+- **where:** `ui/setup/SetupFragmentLanguage.kt` (first screen after install).
+- **problem:** no view has focus at start; the first remote press focuses the top item ("Afrikaans"), not the current
+  language, so the user has to scroll the whole list to get back to it.
+- **change:** request focus on the checked language row (or on **Next**) when the list is shown.
+- **gain:** first launch usable with the remote · **risk:** none.
+
+### F119 · Home after "Skip setup" with no plugins is a black page
+- **where:** `MainActivity` setup routing, `ui/home/HomeFragment.kt`.
+- **problem:** skipping setup with no plugins installed shows an empty home with only a "None" button; the plugin
+  install screen appears only on the next launch.
+- **change:** when no plugins are installed, go to the extensions setup page right away (the Phisher repo is already
+  added), or show a clear "Install plugins" button on the empty home.
+- **gain:** obvious next step for a non-technical user · **risk:** none.
+
 ---
 
 ## Decisions (owner, 2026-12-18)

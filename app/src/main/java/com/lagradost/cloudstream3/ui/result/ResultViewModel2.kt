@@ -1799,17 +1799,10 @@ class ResultViewModel2 : ViewModel() {
         postResume()
     }
 
+    /** Subscriptions (background new-episode checks) are not part of TV Lite: null hides the bell button. */
+    @Suppress("UNUSED_PARAMETER")
     private fun postSubscription(loadResponse: LoadResponse) {
-        val id = loadResponse.getId()
-        val data = getSubscribedData(id)
-        if (loadResponse.isEpisodeBased()) {
-            updateSubscribedData(id, data, loadResponse as? EpisodeResponse)
-            _subscribeStatus.postValue(data != null)
-        }
-        // lets say that we have subscribed, then we must be able to unsubscribe no matter what
-        else if (data != null) {
-            _subscribeStatus.postValue(true)
-        } else _subscribeStatus.postValue(null)
+        _subscribeStatus.postValue(null)
     }
 
     private fun postFavorites(loadResponse: LoadResponse) {

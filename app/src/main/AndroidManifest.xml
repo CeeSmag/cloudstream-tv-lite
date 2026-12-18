@@ -4,17 +4,14 @@
 
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" /> <!-- Network checks (e.g. no-internet message on home) -->
     <uses-permission android:name="android.permission.INTERNET" /> <!-- unless you only use cs3 as a player for downloaded stuff, you need this -->
-    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" /> <!-- Downloads -->
-    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" /> <!-- Downloads on low api devices -->
-    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" tools:ignore="ScopedStorage" /> <!-- Plugin API -->
-    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" /> <!-- Used for player vertical slide -->
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" /> <!-- Backup/restore on old Android -->
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" /> <!-- Backup on old Android -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" /> <!-- Used for app update -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" /> <!-- Used for app notifications on Android 13+ -->
     <uses-permission android:name="com.android.providers.tv.permission.WRITE_EPG_DATA" /> <!-- Used for Android TV watch next -->
     <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" /> <!-- Used for updates without prompt -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" /> <!-- Used for update service -->
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
-    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" /> <!-- We can use this directly as CS3 is not on Play Store -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" /> <!-- Update installer service (Android 14+) -->
     <uses-permission android:name="com.android.providers.tv.permission.READ_EPG_DATA" />  <!-- We can use to read the tv channel list -->
     <!-- Required for OpenInAppAction and getting arbitrary Aniyomi packages  -->
     <uses-permission
@@ -85,25 +82,15 @@
             android:shell="true"
             tools:targetApi="q" />
 
-        <!--
-        android:launchMode="singleTask"
-        is a bit experimental, it makes loading repositories from browser still stay on the same page
-        no idea about side effects
-
-        Not exported to prevent bypassing the AccountSelectActivity
-        -->
+        <!-- singleTask keeps repository links opened from a browser on the same page -->
         <activity
             android:name=".MainActivity"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode"
-            android:exported="false"
+            android:exported="true"
             android:launchMode="singleTask"
-            android:resizeableActivity="true"
-            android:supportsPictureInPicture="true" />
-
-        <activity
-            android:name=".ui.account.AccountSelectActivity2"
-            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden"
-            android:exported="true">
+            android:resizeableActivity="false"
+            android:screenOrientation="landscape"
+            android:supportsPictureInPicture="false">
             <intent-filter android:exported="true">
                 <action android:name="android.intent.action.MAIN" />
 
@@ -185,17 +172,13 @@
         </activity>
 
 
+
         <receiver
             android:name=".receivers.PackageInstallerStatusReceiver"
             android:exported="false" />
 
 
 
-        <!-- Necessary for WorkManager services: https://stackoverflow.com/a/77186316 -->
-        <service
-            android:name="androidx.work.impl.foreground.SystemForegroundService"
-            android:foregroundServiceType="dataSync"
-            tools:node="merge" />
 
         <service
             android:name=".services.PackageInstallerService"
