@@ -150,6 +150,23 @@ data class DigestPair(
  *   <---(state)---/        <--(callback)--/
  * ```
  * */
+/**
+ * True if [remoteTag] (e.g. "v1.2.0") is a higher version than [localVersion] (e.g. "1.1.9").
+ * Non-numeric parts are ignored; missing parts count as 0.
+ */
+fun isNewerVersion(remoteTag: String, localVersion: String): Boolean {
+    fun parts(v: String) = v.trim().removePrefix("v").removePrefix("V")
+        .substringBefore('-').split('.').map { it.filter(Char::isDigit).toIntOrNull() ?: 0 }
+    val remote = parts(remoteTag)
+    val local = parts(localVersion)
+    for (i in 0 until maxOf(remote.size, local.size)) {
+        val r = remote.getOrElse(i) { 0 }
+        val l = local.getOrElse(i) { 0 }
+        if (r != l) return r > l
+    }
+    return false
+}
+
 class GithubViewModel(
     val remoteUserName: String,
     val remoteRepository: String,
@@ -290,8 +307,8 @@ class GithubViewModel(
             contentType = remoteContentType
         )
 
-        // If on stable, only check that the display name matches
-        if (!prerelease && release.displayName == versionName) {
+        // Stable: only offer releases whose tag (e.g. "v1.2.0") is newer than this build
+        if (!prerelease && !isNewerVersion(release.tagName, versionName)) {
             updateState {
                 copy(dialog = baseDialog.copy(state = GithubUpdateDialogState.NoUpdateFound))
             }

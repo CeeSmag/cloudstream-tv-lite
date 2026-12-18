@@ -84,18 +84,22 @@ android {
         }
     }
 
-    signingConfigs {
-        // We just use SIGNING_KEY_ALIAS here since it won't change
-        // so won't kill the configuration cache.
-        if (System.getenv("SIGNING_KEY_ALIAS") != null) {
-            create("prerelease") {
-                val tmpFilePath = System.getProperty("user.home") + "/work/_temp/keystore/"
-                val prereleaseStoreFile: File? = File(tmpFilePath).listFiles()?.first()
+    // Release signing. Updates only install over an APK signed with the same key, so every
+    // release must use one keystore. Values come from env vars (CI) or local.properties:
+    //   SIGNING_STORE_FILE / signing.storeFile, SIGNING_STORE_PASSWORD / signing.storePassword,
+    //   SIGNING_KEY_ALIAS / signing.keyAlias, SIGNING_KEY_PASSWORD / signing.keyPassword
+    val signingProps = gradleLocalProperties(rootDir, project.providers)
+    fun signingValue(env: String, prop: String): String? =
+        System.getenv(env) ?: signingProps.getProperty(prop)
 
-                storeFile = prereleaseStoreFile?.let { file(it) }
-                storePassword = System.getenv("SIGNING_STORE_PASSWORD")
-                keyAlias = System.getenv("SIGNING_KEY_ALIAS")
-                keyPassword = System.getenv("SIGNING_KEY_PASSWORD")
+    signingConfigs {
+        val storePath = signingValue("SIGNING_STORE_FILE", "signing.storeFile")
+        if (storePath != null) {
+            create("release") {
+                storeFile = file(storePath)
+                storePassword = signingValue("SIGNING_STORE_PASSWORD", "signing.storePassword")
+                keyAlias = signingValue("SIGNING_KEY_ALIAS", "signing.keyAlias")
+                keyPassword = signingValue("SIGNING_KEY_PASSWORD", "signing.keyPassword")
             }
         }
     }
@@ -103,7 +107,9 @@ android {
     compileSdk = libs.versions.compileSdk.get().toInt()
 
     defaultConfig {
-        applicationId = "com.lagradost.cloudstream3"
+        // Own application id so it installs next to the official app. The Kotlin package and
+        // `namespace` stay com.lagradost.cloudstream3, because plugins are compiled against it.
+        applicationId = "com.ceesmag.cloudstreamtvlite"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
         versionCode = libs.versions.versionCode.get().toInt()
@@ -119,6 +125,10 @@ android {
             "BUILD_DATE",
             "${System.currentTimeMillis()}"
         )
+        // Where the in-app updater looks for releases (github.com/<user>/<repo>/releases/latest)
+        buildConfigField("String", "UPDATE_GITHUB_USER", "\"CeeSmag\"")
+        buildConfigField("String", "UPDATE_GITHUB_REPO", "\"cloudstream-tv-lite\"")
+
         buildConfigField(
             "String",
             "SIMKL_CLIENT_ID",
@@ -147,6 +157,11 @@ android {
             isDebuggable = false
             isMinifyEnabled = false
             isShrinkResources = false
+            if (signingConfigs.names.contains("release")) {
+                signingConfig = signingConfigs.getByName("release")
+            } else {
+                logger.warn("No release signing config: the release APK will be unsigned")
+            }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
@@ -162,21 +177,14 @@ android {
         }
     }
 
-    flavorDimensions.add("state")
-    productFlavors {
-        create("stable") {
-            dimension = "state"
-        }
-        create("prerelease") {
-            dimension = "state"
-            applicationIdSuffix = ".prerelease"
-            if (signingConfigs.names.contains("prerelease")) {
-                signingConfig = signingConfigs.getByName("prerelease")
-            } else {
-                logger.warn("No prerelease signing config!")
-            }
-            versionNameSuffix = "-PRE"
-            versionCode = (System.currentTimeMillis() / 60000).toInt()
+    // One APK per CPU type. Low-end TV boxes are armeabi-v7a or arm64-v8a; the x86 builds are
+    // only for emulators. The updater picks the asset that matches the device.
+    splits {
+        abi {
+            isEnable = true
+            reset()
+            include("armeabi-v7a", "arm64-v8a", "x86_64")
+            isUniversalApk = false
         }
     }
 
@@ -280,8 +288,6 @@ dependencies {
 
     // Temp/deprecated; will be removed once extensions have time to migrate from using it
     implementation("com.google.code.gson:gson:2.11.0")
-    // Deprecated; will be removed once extensions have time to migrate from using it
-    implementation("me.xdrop:fuzzywuzzy:1.4.0")
 
     // Torrent Support
     implementation(libs.torrentserver)
@@ -291,6 +297,7 @@ dependencies {
     implementation(libs.nicehttp) // HTTP Lib
 
     implementation(libs.bundles.compose)
+    debugImplementation(libs.compose.ui.tooling) // Layout inspector / previews, debug only
     implementation(libs.activity.compose)
     implementation(libs.kotlinx.io.core) // Logcat parser
 
@@ -309,7 +316,7 @@ tasks.register<Jar>("androidSourcesJar") {
 tasks.register<Copy>("copyJar") {
     dependsOn("build", ":library:jvmJar")
     from(
-        "build/intermediates/compile_app_classes_jar/prereleaseDebug/bundlePrereleaseDebugClassesToCompileJar",
+        "build/intermediates/compile_app_classes_jar/debug/bundleDebugClassesToCompileJar",
         "../library/build/libs"
     )
     into("build/app-classes")
@@ -346,7 +353,7 @@ dokka {
     moduleName = "App"
     dokkaSourceSets {
         configureEach {
-            suppress = name != "prereleaseDebug"
+            suppress = name != "debug"
             analysisPlatform = KotlinPlatform.JVM
             displayName = "JVM"
             documentedVisibilities(
@@ -356,7 +363,7 @@ dokka {
 
             sourceLink {
                 localDirectory = file("..")
-                remoteUrl("https://github.com/recloudstream/cloudstream/tree/master")
+                remoteUrl("https://github.com/CeeSmag/cloudstream-tv-lite/tree/master")
                 remoteLineSuffix = "#L"
             }
         }

@@ -1,6 +1,8 @@
 package com.lagradost.cloudstream3.ui.settings
 
 import com.fasterxml.jackson.annotation.JsonProperty
+import android.os.Build
+import com.lagradost.cloudstream3.BuildConfig
 import com.lagradost.cloudstream3.app
 import com.lagradost.cloudstream4.viewmodels.GithubFile
 import com.lagradost.cloudstream4.viewmodels.GithubRepository
@@ -42,8 +44,8 @@ object GithubReleases : GithubRepository {
         @JsonProperty("object") @SerialName("object") val githubObject: GithubObject,
     )
 
-    const val APK_USERNAME = "recloudstream"
-    const val APK_REPOSITORY = "cloudstream"
+    const val APK_USERNAME = BuildConfig.UPDATE_GITHUB_USER
+    const val APK_REPOSITORY = BuildConfig.UPDATE_GITHUB_REPO
     const val APK_PRERELEASE = "pre-release"
     const val APK_CONTENT_TYPE = "application/vnd.android.package-archive"
 
@@ -85,10 +87,15 @@ object GithubReleases : GithubRepository {
             headers = defaultHeaders
         ).parsed<GithubRelease>()
 
-        // Find the first correct asset, given that we might have other binaries we release in the same version
-        val foundAsset = latestRelease.assets.firstOrNull { asset ->
-            asset.contentType == contentType
+        // Releases have one APK per CPU type (app-armeabi-v7a-release.apk, app-arm64-v8a-release.apk, ...).
+        // Pick the one for this device: its preferred ABI first, then the others it supports.
+        val apks = latestRelease.assets.filter { asset ->
+            asset.contentType == contentType || asset.name.endsWith(".apk")
         }
+        val foundAsset = Build.SUPPORTED_ABIS.firstNotNullOfOrNull { abi ->
+            apks.firstOrNull { it.name.contains(abi) }
+        } ?: apks.firstOrNull { it.name.contains("universal") }
+          ?: apks.singleOrNull()
 
         if (foundAsset == null) {
             throw FileNotFoundException()
