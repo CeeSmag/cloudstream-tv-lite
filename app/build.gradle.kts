@@ -275,6 +275,7 @@ dependencies {
     implementation(libs.juniversalchardet) // Subtitle Decoding
 
     // UI Stuff
+    implementation(libs.palette.ktx) // Palette for Images -> Colors (used by the original player source picker)
     implementation(libs.tvprovider)
     implementation(libs.overlappingpanels) // Gestures
     implementation(libs.previewseekbar.media3) // SeekBar Preview

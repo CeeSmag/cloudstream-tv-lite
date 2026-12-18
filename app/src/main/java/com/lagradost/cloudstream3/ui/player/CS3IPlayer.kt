@@ -99,7 +99,6 @@ import com.lagradost.cloudstream3.ui.subtitles.SubtitlesFragment.Companion.apply
 import com.lagradost.cloudstream3.utils.AppContextUtils.isUsingMobileData
 import com.lagradost.cloudstream3.utils.AppContextUtils.setDefaultFocus
 import com.lagradost.cloudstream3.utils.CLEARKEY_DRM_UUID
-import com.lagradost.cloudstream3.utils.DeviceProfile
 import com.lagradost.cloudstream3.utils.Coroutines.ioSafe
 import com.lagradost.cloudstream3.utils.Coroutines.runOnMainThread
 import com.lagradost.cloudstream3.utils.DataStoreHelper.currentAccount
@@ -753,9 +752,9 @@ class CS3IPlayer : IPlayer {
                 it.key.equals("User-Agent", ignoreCase = true)
             }?.value ?: USER_AGENT
 
-            // One HTTP stack for everything (OkHttp, shared connection pool with the app and plugins).
             val source = if (interceptor == null) {
-                OkHttpDataSource.Factory(app.baseClient).setUserAgent(userAgent)
+                    Log.d(TAG, "Using DefaultHttpDataSource for $link")
+                    OkHttpDataSource.Factory(app.baseClient).setUserAgent(userAgent)
             } else {
                 Log.d(TAG, "Using OkHttpDataSource for $link")
                 val client = app.baseClient.newBuilder()
@@ -816,49 +815,12 @@ class CS3IPlayer : IPlayer {
             return getMediaItemBuilder(mimeType).setUri(url).build()
         }
 
-        /**
-         * Buffer sizes scaled to the device (TASKS.md F27, F28). A user setting above 0 still wins.
-         * Low-RAM boxes: 32 MB / 30 s ahead, 3 s behind. Others: 64 MB / 50 s ahead, 15 s behind.
-         * (ExoPlayer's own default can reach ~128 MB ahead, and upstream kept 30 s behind.)
-         */
-        private fun buildLoadControl(
-            context: Context,
-            cacheSize: Long,
-            videoBufferMs: Long
-        ): DefaultLoadControl {
-            val lowRam = DeviceProfile.isLowRam(context)
-            val targetBytes = if (cacheSize > 0) {
-                cacheSize.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
-            } else if (lowRam) {
-                32 * 1024 * 1024
-            } else {
-                64 * 1024 * 1024
-            }
-            val maxBufferMs = if (videoBufferMs > 0) {
-                videoBufferMs.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
-            } else if (lowRam) {
-                30_000
-            } else {
-                DefaultLoadControl.DEFAULT_MAX_BUFFER_MS
-            }
-            val minBufferMs = minOf(if (lowRam) 15_000 else DefaultLoadControl.DEFAULT_MIN_BUFFER_MS, maxBufferMs)
-            val forPlaybackMs = minOf(DefaultLoadControl.DEFAULT_BUFFER_FOR_PLAYBACK_MS, minBufferMs)
-            val afterRebufferMs = minOf(DefaultLoadControl.DEFAULT_BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_MS, minBufferMs)
-            return DefaultLoadControl.Builder()
-                .setTargetBufferBytes(targetBytes)
-                .setBackBuffer(if (lowRam) 3_000 else 15_000, !lowRam)
-                .setBufferDurationsMs(minBufferMs, maxBufferMs, forPlaybackMs, afterRebufferMs)
-                .build()
-        }
-
         private fun getTrackSelector(context: Context, maxVideoHeight: Int?, tunnelingEnabled : Boolean): TrackSelector {
             val trackSelector = DefaultTrackSelector(context)
             trackSelector.parameters = trackSelector.buildUponParameters()
                 // This will not force higher quality videos to fail
                 // but will make the m3u8 pick the correct preferred
                 .setMaxVideoSize(Int.MAX_VALUE, maxVideoHeight ?: Int.MAX_VALUE)
-                // Don't pick an HLS/DASH variant far larger than the TV screen (TASKS.md F30)
-                .setViewportSizeToPhysicalDisplaySize(context, true)
                 .setPreferredAudioLanguage(null)
                 .setTunnelingEnabled(tunnelingEnabled)
                 .build()
@@ -1231,7 +1193,30 @@ class CS3IPlayer : IPlayer {
                 )
                 // Allows any seeking to be +- 0.3s to allow for faster seeking
                 .setSeekParameters(SeekParameters(toleranceBeforeUs, toleranceAfterUs))
-                .setLoadControl(buildLoadControl(context, cacheSize, videoBufferMs))
+                .setLoadControl(
+                    DefaultLoadControl.Builder()
+                        .setTargetBufferBytes(
+                            if (cacheSize <= 0) {
+                                DefaultLoadControl.DEFAULT_TARGET_BUFFER_BYTES
+                            } else {
+                                if (cacheSize > Int.MAX_VALUE) Int.MAX_VALUE else cacheSize.toInt()
+                            }
+                        )
+                        .setBackBuffer(
+                            30000,
+                            true
+                        )
+                        .setBufferDurationsMs(
+                            DefaultLoadControl.DEFAULT_MIN_BUFFER_MS,
+                            if (videoBufferMs <= 0) {
+                                DefaultLoadControl.DEFAULT_MAX_BUFFER_MS
+                            } else {
+                                videoBufferMs.toInt()
+                            },
+                            DefaultLoadControl.DEFAULT_BUFFER_FOR_PLAYBACK_MS,
+                            DefaultLoadControl.DEFAULT_BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_MS
+                        ).build()
+                )
 
         // Because "Java rules" the media3 team hates to do open classes so we have to copy paste the entire thing to add a custom extractor
         // This includes the updated MKV extractor that enabled seeking in formats where the seek information is at the back of the file
@@ -1242,9 +1227,6 @@ class CS3IPlayer : IPlayer {
         // Create an online connection with cache for all online sources
         val dataSourceFactory = if (onlineSource == null) {
             null
-        } else if (simpleCacheSize <= 0) {
-            // No disk cache unless the user sets a size: no SQLite + file churn on every start (TASKS.md F29)
-            onlineSource
         } else {
             if (simpleCache == null)
                 simpleCache = getCache(context, simpleCacheSize)
@@ -1792,9 +1774,33 @@ class CS3IPlayer : IPlayer {
                 ExtractorLinkType.DASH -> MimeTypes.APPLICATION_MPD
                 ExtractorLinkType.VIDEO -> MimeTypes.VIDEO_MP4
                 ExtractorLinkType.TORRENT, ExtractorLinkType.MAGNET -> {
-                    // TV Lite has no torrent engine; these links are normally filtered out (LOADTYPE_INAPP).
-                    event(ErrorEvent(ErrorLoadingException(context.getString(R.string.torrent_not_supported))))
-                    return
+                    // we check settings first, todo cleanup
+                    val default = TvType.entries.toTypedArray()
+                        .sorted()
+                        .filter { it != TvType.NSFW }
+                        .map { it.ordinal }
+
+                    val defaultSet = default.map { it.toString() }.toSet()
+                    val currentPrefMedia = try {
+                        PreferenceManager.getDefaultSharedPreferences(context)
+                            .getStringSet(
+                                context.getString(R.string.prefer_media_type_key),
+                                defaultSet
+                            )
+                            ?.mapNotNull { it.toIntOrNull() ?: return@mapNotNull null }
+                    } catch (_: Throwable) {
+                        null
+                    } ?: default
+
+                    if (!currentPrefMedia.contains(TvType.Torrent.ordinal)) {
+                        val errorMessage = context.getString(R.string.torrent_preferred_media)
+                        event(ErrorEvent(ErrorLoadingException(errorMessage)))
+                        return
+                    }
+
+                        val errorMessage = context.getString(R.string.torrent_not_accepted)
+                        event(ErrorEvent(ErrorLoadingException(errorMessage)))
+                        return
                 }
             }
 

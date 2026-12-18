@@ -3,9 +3,11 @@ package com.lagradost.cloudstream3.ui.player
 import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.app.Dialog
+import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.res.ColorStateList
+import android.graphics.Bitmap
 import android.graphics.Typeface
 import android.os.Build
 import android.os.Bundle
@@ -24,6 +26,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.MainThread
 import androidx.annotation.OptIn
 import androidx.core.animation.addListener
+import androidx.core.app.NotificationCompat
+import androidx.core.app.PendingIntentCompat
 import androidx.core.content.ContextCompat
 import androidx.core.content.edit
 import androidx.core.text.toSpanned
@@ -36,6 +40,10 @@ import androidx.media3.common.Format.NO_VALUE
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.ui.PlayerNotificationManager
+import androidx.media3.ui.PlayerNotificationManager.EXTRA_INSTANCE_ID
+import androidx.media3.ui.PlayerNotificationManager.MediaDescriptionAdapter
 import androidx.preference.PreferenceManager
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
@@ -48,6 +56,7 @@ import com.lagradost.cloudstream3.LoadResponse.Companion.getAniListId
 import com.lagradost.cloudstream3.LoadResponse.Companion.getImdbId
 import com.lagradost.cloudstream3.LoadResponse.Companion.getMalId
 import com.lagradost.cloudstream3.LoadResponse.Companion.getTMDbId
+import com.lagradost.cloudstream3.MainActivity
 import com.lagradost.cloudstream3.R
 import com.lagradost.cloudstream3.TvType
 import com.lagradost.cloudstream3.amap
@@ -71,6 +80,7 @@ import com.lagradost.cloudstream3.ui.player.CS3IPlayer.Companion.preferredAudioT
 import com.lagradost.cloudstream3.ui.player.CustomDecoder.Companion.updateForcedEncoding
 import com.lagradost.cloudstream3.ui.player.PlayerSubtitleHelper.Companion.toSubtitleMimeType
 import com.lagradost.cloudstream3.ui.player.source_priority.LinkSource
+import com.lagradost.cloudstream3.ui.player.source_priority.ProfileSettings
 import com.lagradost.cloudstream3.ui.player.source_priority.QualityDataHelper
 import com.lagradost.cloudstream3.ui.player.source_priority.QualityDataHelper.getLinkPriority
 import com.lagradost.cloudstream3.ui.player.source_priority.QualityProfileDialog
@@ -90,6 +100,7 @@ import com.lagradost.cloudstream3.ui.settings.Globals.TV
 import com.lagradost.cloudstream3.ui.settings.Globals.isLayout
 import com.lagradost.cloudstream3.ui.settings.SettingsFragmentScreen.launchSafe
 import com.lagradost.cloudstream3.ui.subtitles.SUBTITLE_AUTO_SELECT_KEY
+import com.lagradost.cloudstream3.ui.subtitles.SubtitlesFragment
 import com.lagradost.cloudstream3.ui.subtitles.SubtitlesFragment.Companion.getAutoSelectLanguageTagIETF
 import com.lagradost.cloudstream3.ui.subtitles.SubtitlesFragmentDialog2
 import com.lagradost.cloudstream3.utils.AppContextUtils.getShortSeasonText
@@ -115,6 +126,7 @@ import com.lagradost.cloudstream3.utils.UIHelper.hideSystemUI
 import com.lagradost.cloudstream3.utils.UIHelper.popCurrentPage
 import com.lagradost.cloudstream3.utils.UIHelper.showProgress
 import com.lagradost.cloudstream3.utils.UIHelper.toPx
+import com.lagradost.cloudstream3.utils.downloader.DownloadUtils.getImageBitmapFromUrl
 import com.lagradost.cloudstream3.utils.setText
 import com.lagradost.cloudstream3.utils.txt
 import com.lagradost.cloudstream3.utils.videoskip.VideoSkipStamp
@@ -267,9 +279,194 @@ class GeneratorPlayer : FullScreenPlayer() {
         }
     }
 
+    // https://github.com/androidx/media/blob/main/libraries/ui/src/main/java/androidx/media3/ui/PlayerNotificationManager.java#L1517
+    private fun createBroadcastIntent(
+        action: String,
+        context: Context,
+        instanceId: Int
+    ): PendingIntent {
+        val intent: Intent = Intent(action).setPackage(context.packageName)
+        intent.putExtra(EXTRA_INSTANCE_ID, instanceId)
+        val pendingFlags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        } else PendingIntent.FLAG_UPDATE_CURRENT
+
+        return PendingIntent.getBroadcast(context, instanceId, intent, pendingFlags)
+    }
+
+    private var cachedPlayerNotificationManager: PlayerNotificationManager? = null
+
+    private fun getMediaNotification(context: Context): PlayerNotificationManager {
+        val cache = cachedPlayerNotificationManager
+        if (cache != null) return cache
+        return PlayerNotificationManager.Builder(
+            context,
+            NOTIFICATION_ID,
+            CHANNEL_ID.toString()
+        )
+            .setChannelNameResourceId(R.string.player_notification_channel_name)
+            .setChannelDescriptionResourceId(R.string.player_notification_channel_description)
+            .setMediaDescriptionAdapter(object : MediaDescriptionAdapter {
+                override fun getCurrentContentTitle(player: Player): CharSequence {
+                    return when (val meta = currentMeta) {
+                        is ResultEpisode -> {
+                            meta.headerName
+                        }
+
+                        is ExtractorUri -> {
+                            meta.headerName ?: meta.name
+                        }
+
+                        else -> null
+                    } ?: "Unknown"
+                }
+
+                override fun createCurrentContentIntent(player: Player): PendingIntent? {
+                    // Open the app without creating a new task to resume playback seamlessly
+                    return PendingIntentCompat.getActivity(
+                        context,
+                        0,
+                        Intent(context, MainActivity::class.java),
+                        0,
+                        false
+                    )
+                }
+
+                override fun getCurrentContentText(player: Player): CharSequence? {
+                    return when (val meta = currentMeta) {
+                        is ResultEpisode -> {
+                            meta.name
+                        }
+
+                        is ExtractorUri -> {
+                            if (meta.headerName == null) {
+                                null
+                            } else {
+                                meta.name
+                            }
+                        }
+
+                        else -> null
+                    }
+                }
+
+                override fun getCurrentLargeIcon(
+                    player: Player,
+                    callback: PlayerNotificationManager.BitmapCallback
+                ): Bitmap? {
+                    ioSafe {
+                        val url = when (val meta = currentMeta) {
+                            is ResultEpisode -> {
+                                meta.poster
+                            }
+
+                            else -> null
+                        }
+                        // if we have a poster url try with it first
+                        if (url != null) {
+                            val urlBitmap = context.getImageBitmapFromUrl(url)
+                            if (urlBitmap != null) {
+                                callback.onBitmap(urlBitmap)
+                                return@ioSafe
+                            }
+                        }
+
+                        // retry several times with a preview in case the preview generator is slow
+                        repeat(10) {
+                            val preview = this@GeneratorPlayer.player.getPreview(0.5f)
+                            if (preview != null) {
+                                callback.onBitmap(preview)
+                                return@repeat
+                            }
+                            delay(1000L)
+                        }
+                    }
+
+                    // return null as we want to use the callback
+                    return null
+                }
+            }).setCustomActionReceiver(object : PlayerNotificationManager.CustomActionReceiver {
+                // we have to use a custom action for stop if we want to exit the player instead of just stopping playback
+                override fun createCustomActions(
+                    context: Context,
+                    instanceId: Int
+                ): MutableMap<String, NotificationCompat.Action> {
+                    return mutableMapOf(
+                        STOP_ACTION to NotificationCompat.Action(
+                            R.drawable.baseline_stop_24,
+                            @SuppressLint("PrivateResource")
+                            context.getString(androidx.media3.ui.R.string.exo_controls_stop_description),
+                            createBroadcastIntent(STOP_ACTION, context, instanceId)
+                        )
+                    )
+                }
+
+                override fun getCustomActions(player: Player): MutableList<String> {
+                    return mutableListOf(STOP_ACTION)
+                }
+
+                override fun onCustomAction(player: Player, action: String, intent: Intent) {
+                    when (action) {
+                        STOP_ACTION -> {
+                            exitPlayer()
+                        }
+                    }
+                }
+            })
+            .setPlayActionIconResourceId(R.drawable.ic_baseline_play_arrow_24)
+            .setPauseActionIconResourceId(R.drawable.netflix_pause)
+            .setSmallIconResourceId(R.drawable.baseline_headphones_24)
+            .setStopActionIconResourceId(R.drawable.baseline_stop_24)
+            .setRewindActionIconResourceId(R.drawable.go_back_30)
+            .setFastForwardActionIconResourceId(R.drawable.go_forward_30)
+            .setNextActionIconResourceId(R.drawable.ic_baseline_skip_next_24)
+            .setPreviousActionIconResourceId(R.drawable.baseline_skip_previous_24)
+            .build().apply {
+                setColorized(true) // Color
+                setUseChronometer(true) // Seekbar
+
+                // Don't show the prev episode button
+                setUsePreviousAction(false)
+                setUsePreviousActionInCompactView(false)
+
+                // Don't show the next episode button
+                setUseNextAction(false)
+                setUseNextActionInCompactView(false)
+
+                // Show the skip 30s in both modes
+                setUseFastForwardAction(true)
+                setUseFastForwardActionInCompactView(true)
+
+                // Only show rewind in expanded
+                setUseRewindAction(true)
+                setUseFastForwardActionInCompactView(false)
+
+                // Use custom stop action
+                setUseStopAction(false)
+            }
+            .also { cachedPlayerNotificationManager = it }
+    }
+
     override fun playerUpdated(player: Any?) {
         super.playerUpdated(player)
-        // No media notification on TV (no notification shade); the MediaSession still handles remote media keys.
+
+        // Cancel the notification when released
+        if (player == null) {
+            cachedPlayerNotificationManager?.setPlayer(null)
+            cachedPlayerNotificationManager = null
+            return
+        }
+
+        // setup the notification when starting the player
+        if (player is ExoPlayer) {
+            val ctx = context ?: return
+            getMediaNotification(ctx).apply {
+                setPlayer(player)
+                mMediaSession?.platformToken?.let {
+                    setMediaSessionToken(it)
+                }
+            }
+        }
     }
 
     override fun onDownload(event: DownloadEvent) {
@@ -1535,26 +1732,10 @@ class GeneratorPlayer : FullScreenPlayer() {
         loadLink(nextLink.link, true)
     }
 
-    private var lastPositionSaveAt = 0L
-    private var pendingPositionSave: (() -> Unit)? = null
-
-    private fun flushPositionSave() {
-        pendingPositionSave?.invoke()
-        pendingPositionSave = null
-        lastPositionSaveAt = android.os.SystemClock.elapsedRealtime()
-    }
-
-    override fun onStop() {
-        super.onStop() // saves the player state, which reports the final position
-        flushPositionSave()
-    }
-
     override fun onDestroy() {
-        flushPositionSave()
         ResultFragment.updateUI()
         currentVerifyLink?.cancel()
-        super.onDestroy() // releasing the player can report one more position
-        flushPositionSave()
+        super.onDestroy()
     }
 
     var maxEpisodeSet: Int? = null
@@ -1606,22 +1787,13 @@ class GeneratorPlayer : FullScreenPlayer() {
 
         val percentage = position * 100L / duration
 
-        // Each save rewrites the whole preferences file, so save at most every 5 s while
-        // seeking/pausing; the last position is written when the player stops (TASKS.md F82)
-        val saveId = viewModel.state.generatorState?.id
-        val saveMeta = currentMeta
-        val saveNext = nextMeta
-        val save = {
-            DataStoreHelper.setViewPosAndResume(saveId, position, duration, saveMeta, saveNext)
-        }
-        val now = android.os.SystemClock.elapsedRealtime()
-        if (now - lastPositionSaveAt >= 5_000L || percentage >= 90) {
-            save()
-            lastPositionSaveAt = now
-            pendingPositionSave = null
-        } else {
-            pendingPositionSave = save
-        }
+        DataStoreHelper.setViewPosAndResume(
+            viewModel.state.generatorState?.id,
+            position,
+            duration,
+            currentMeta,
+            nextMeta
+        )
 
         var isOpVisible = false
         when (val meta = currentMeta) {
@@ -1809,7 +1981,6 @@ class GeneratorPlayer : FullScreenPlayer() {
 
         playerBinding?.playerEpisodeFillerHolder?.isVisible = isFiller ?: false
         playerBinding?.playerVideoTitle?.text = playerVideoTitle
-        playerBinding?.offlinePin?.isVisible = false
     }
 
     fun setPlayerDimen(widthHeight: Pair<Int, Int>?) {
