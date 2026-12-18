@@ -1103,7 +1103,17 @@ what the app must keep: if a class is removed, any plugin that uses it crashes o
 
 ---
 
-## Open questions for the owner
+## Decisions (owner, 2026-12-18)
+1. **Ultima, WatchParty, StreamBoost: dropped.** F4 option (b). The player and home can be slimmed freely;
+   only the members other plugins use (F116) must stay. Their player/home hooks no longer constrain F26, F33–F35, F67.
+2. **Torrents: removed.** F36: delete `Torrent.kt`, the stats poll and `libs.torrentserver`; magnet intent filters and torrent
+   clients in `<queries>` go too. StremioAddon / TorraStream / YTS lose torrent links (their HTTP links still work).
+3. **Languages: keep all.** F62 is cancelled (no `localeFilters`).
+4. **Trailers: load only on button press.** F77 becomes "extract on click"; NewPipe stays (F12 trailer line cancelled).
+5. **Updates come from `github.com/CeeSmag/cloudstream-tv-lite` (public).** F54: stable channel only, no pre-release.
+6. **Minimum Android version: unknown.** Keep `minSdk 23`, keep Conscrypt (F40) and the hardware-bitmap checks (F42).
+
+## Original open questions (answered above)
 1. **Ultima, WatchParty, StreamBoost** (F4): keep them (limits how far the player and home can be slimmed) or drop them?
 2. **Torrents** (F36): keep torrent playback (StremioAddon, TorraStream, YTS) or remove `torrentserver` (big APK saving)?
 3. **Languages** (F62): which UI languages to keep besides English?
