@@ -535,6 +535,12 @@ what the app must keep: if a class is removed, any plugin that uses it crashes o
   clear focus state (check `Modifier.focusable`/`clickable` + focus indication in the mihon preference widgets).
   Note: you could rewrite the remaining few settings as one XML `PreferenceFragmentCompat`, but that's optional.
 - **gain:** UI · **risk:** low.
+- **done (2026-12-19):** Settings is now one two-pane TV screen (owner approved the mockup):
+  `shared/.../settings/TvSettings.kt` draws the categories (General, Player, Subtitles, Look and feel, Updates and
+  Backup, Extensions, About) and the selected category's settings, reusing each `*Screen.getPreferences()` unchanged.
+  One focus target; rows are tracked by index, so UP/DOWN move one row, LEFT/BACK go back one step, LEFT/RIGHT change
+  sliders in place, lists open in a side panel. Search was dropped from Settings (still used by Extensions). The old
+  per-category fragments stay in the nav graph but nothing opens them.
 
 ### F60 · Settings to remove (user request + not useful on a lite TV build)
 - **Account category** (`SettingsAccountScreen.kt`, 8 entries): remove from the menu entirely (AniList/MAL/Simkl/

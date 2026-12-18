@@ -839,4 +839,15 @@
     <string name="source_health_stalled">This source stopped loading.</string>
     <string name="source_health_dropping_frames">This source is too heavy for this TV and keeps skipping frames.</string>
     <string name="source_health_last_source">No other sources left, so it keeps playing.</string>
+    <string name="tv_settings_look">Look and feel</string>
+    <string name="tv_settings_about">About</string>
+    <string name="tv_settings_on">On</string>
+    <string name="tv_settings_off">Off</string>
+    <string name="tv_settings_category_hint">Press right or OK to change these settings</string>
+    <string name="tv_settings_picker_hint">OK ticks or unticks, Back closes</string>
+    <string name="tv_settings_manage_extensions">Manage extensions</string>
+    <string name="tv_settings_manage_extensions_des">Install or remove extensions and add repositories</string>
+    <string name="tv_settings_version">Version</string>
+    <string name="tv_settings_build">Build</string>
+    <string name="tv_settings_build_date">Built on</string>
 </resources>
