@@ -89,25 +89,10 @@ class SearchViewModel : ViewModel() {
         _currentHistory.postValue(items)
     }
 
-    /**
-     * Fetches search suggestions with debouncing.
-     * Waits 300ms before making the API call to avoid too many requests.
-     * 
-     * @param query The search query to get suggestions for
-     */
+    /** Online search suggestions are not used in TV Lite (no requests while typing). */
+    @Suppress("UNUSED_PARAMETER")
     fun fetchSuggestions(query: String) {
-        suggestionJob?.cancel()
-        
-        if (query.isBlank() || query.length < 2) {
-            _searchSuggestions.postValue(emptyList())
-            return
-        }
-        
-        suggestionJob = ioSafe {
-            delay(300) // Debounce
-            val suggestions = SearchSuggestionApi.getSuggestions(query)
-            _searchSuggestions.postValue(suggestions)
-        }
+        clearSuggestions()
     }
 
     /**

@@ -503,7 +503,6 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener {
             R.id.navigation_search,
             R.id.navigation_results_tv,
             R.id.navigation_player,
-            R.id.navigation_quick_search,
         ).contains(destination.id)
 
         binding?.navHostFragment?.apply {
@@ -1382,7 +1381,6 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener {
                     showPreviewPopupDialog().apply {
                         resultviewPreviewLoading.isVisible = true
                         resultviewPreviewResult.isVisible = false
-                        resultviewPreviewLoadingShimmer.startShimmer()
                     }
                 }
 
@@ -1391,7 +1389,6 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener {
                     showPreviewPopupDialog().apply {
                         resultviewPreviewLoading.isVisible = false
                         resultviewPreviewResult.isVisible = true
-                        resultviewPreviewLoadingShimmer.stopShimmer()
 
                         resultviewPreviewTitle.text = d.title
 

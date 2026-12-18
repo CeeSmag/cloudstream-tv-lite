@@ -1118,6 +1118,14 @@ what the app must keep: if a class is removed, any plugin that uses it crashes o
   added), or show a clear "Install plugins" button on the empty home.
 - **gain:** obvious next step for a non-technical user · **risk:** none.
 
+### F120 · Keep the upstream anti-ad-injection check; never add an ad SDK
+- **where:** `AppContextUtils.loadCache()` → `JsUnpacker.String.load()` + `FillerEpisodeCheck.toClassDir()/calc()`.
+- **what:** if Google Mobile Ads or Facebook Audience Network classes are in the app, a thread freezes the main
+  thread 6–10 minutes after start (protection against repackaged builds with ads). This fork has neither, so it
+  never fires; the cost is two failed `Class.forName` lookups.
+- **change:** none. Keep `FillerEpisodeCheck.toClassDir` when trimming fillers (F78), and do not add ad libraries.
+- **gain:** — · **risk:** app freezes if an ad SDK is ever added.
+
 ---
 
 ## Decisions (owner, 2026-12-18)

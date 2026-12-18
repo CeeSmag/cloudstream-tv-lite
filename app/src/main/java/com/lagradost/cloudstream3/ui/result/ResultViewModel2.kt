@@ -120,7 +120,6 @@ import com.lagradost.cloudstream3.utils.DataStoreHelper.updateSubscribedData
 import com.lagradost.cloudstream3.utils.Editor
 import com.lagradost.cloudstream3.utils.ExtractorLink
 import com.lagradost.cloudstream3.utils.ExtractorLinkType
-import com.lagradost.cloudstream3.utils.FillerEpisodeCheck
 import com.lagradost.cloudstream3.utils.INFER_TYPE
 import com.lagradost.cloudstream3.utils.Qualities
 import com.lagradost.cloudstream3.utils.UIHelper.navigate
@@ -1550,98 +1549,8 @@ class ResultViewModel2 : ViewModel() {
                 syncData[k] = v
             }
 
-            runAllAsync(
-                {
-                    if (this !is AnimeLoadResponse) return@runAllAsync
-                    // already exist, no need to run getTracker
-                    if (this.getAniListId() != null && this.getKitsuId() != null && this.getMalId() != null) return@runAllAsync
-
-                    val res = APIHolder.getTracker(
-                        listOfNotNull(
-                            this.engName,
-                            this.name,
-                            this.japName
-                        ).filter { it.length > 2 }
-                            .distinct().map {
-                                // this actually would be nice if we improved a bit as 3rd season == season 3 == III ect
-                                // right now it just removes the dubbed status
-                                it.lowercase().replace(Regex("""\(?[ds]ub(bed)?\)?(\s|$)"""), "")
-                                    .trim()
-                            },
-                        TrackerType.getTypes(this.type),
-                        this.year
-                    )
-
-                    val kitsuId = AccountManager.kitsuApi.getAnimeIdByTitle(this.name)
-
-                    val ids = arrayOf(
-                        AccountManager.malApi.idPrefix to res?.malId?.toString(),
-                        AccountManager.aniListApi.idPrefix to res?.aniId,
-                        AccountManager.kitsuApi.idPrefix to kitsuId
-                    )
-
-                    if (ids.any { (id, new) ->
-                            val current = syncData[id]
-                            new != null && current != null && current != new
-                        }
-                    ) {
-                        // getTracker fucked up as it conflicts with current implementation
-                        return@runAllAsync
-                    }
-
-                    // set all the new data, prioritise old correct data
-                    ids.forEach { (id, new) ->
-                        new?.let {
-                            syncData[id] = syncData[id] ?: it
-                        }
-                    }
-
-                    // set posters, might fuck up due to headers idk
-                    posterUrl = posterUrl ?: res?.image
-                    backgroundPosterUrl = backgroundPosterUrl ?: res?.cover
-                    logoUrl = logoUrl
-                },
-                {
-                    if (meta == null) return@runAllAsync
-                    addTrailer(meta.trailers)
-                }, {
-                    if (this !is AnimeLoadResponse) return@runAllAsync
-                    val map =
-                        Kitsu.getEpisodesDetails(
-                            getMalId(),
-                            getAniListId(),
-                            isResponseRequired = false
-                        )
-                    if (map.isNullOrEmpty()) return@runAllAsync
-                    updateEpisodes = DubStatus.entries.map { dubStatus ->
-                        val current =
-                            this.episodes[dubStatus]?.mapIndexed { index, episode ->
-                                episode.apply {
-                                    this.episode = this.episode ?: (index + 1)
-                                }
-                            }?.sortedBy { it.episode ?: 0 }?.toMutableList()
-                        if (current.isNullOrEmpty()) return@map false
-                        val episodeNumbers = current.map { ep -> ep.episode!! }
-                        var updateCount = 0
-                        map.forEach { (episode, node) ->
-                            episodeNumbers.binarySearch(episode).let { index ->
-                                current.getOrNull(index)?.let { currentEp ->
-                                    current[index] = currentEp.apply {
-                                        updateCount++
-                                        this.description = this.description ?: node.description?.en
-                                        this.name = this.name ?: node.titles?.canonical
-                                        this.episode =
-                                            this.episode ?: node.num ?: episodeNumbers[index]
-                                        this.posterUrl =
-                                            this.posterUrl ?: node.thumbnail?.original?.url
-                                    }
-                                }
-                            }
-                        }
-                        this.episodes[dubStatus] = current
-                        updateCount > 0
-                    }.any { it }
-                })
+            // TV Lite: no AniList/MAL/Kitsu lookups for anime (movies and TV series only)
+            if (meta != null) addTrailer(meta.trailers)
         }
         return out to updateEpisodes
     }
@@ -1674,10 +1583,10 @@ class ResultViewModel2 : ViewModel() {
     }
 
 
+    /** Anime filler lists are not fetched in TV Lite. */
+    @Suppress("UNUSED_PARAMETER", "RedundantSuspendModifier")
     private suspend fun updateFillers(data: LoadResponse) {
-        fillers = ioWorkSafe {
-            FillerEpisodeCheck.getFillerEpisodes(data)
-        } ?: hashSetOf()
+        fillers = hashSetOf()
     }
 
     fun changeDubStatus(status: DubStatus) {

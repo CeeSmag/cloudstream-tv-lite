@@ -38,7 +38,7 @@ import com.lagradost.cloudstream3.mvvm.observe
 import com.lagradost.cloudstream3.syncproviders.SyncAPI
 import com.lagradost.cloudstream3.syncproviders.SyncIdName
 import com.lagradost.cloudstream3.ui.AutofitRecyclerView
-import com.lagradost.cloudstream3.ui.quicksearch.QuickSearchFragment
+import com.lagradost.cloudstream3.ui.search.OpenSearch
 import com.lagradost.cloudstream3.utils.txt
 import com.lagradost.cloudstream3.ui.BaseFragment
 import com.lagradost.cloudstream3.ui.search.SEARCH_ACTION_LOAD
@@ -331,7 +331,6 @@ class LibraryFragment : BaseFragment<FragmentLibraryBinding>(
                 gridview.adapter =
                     context?.let { LoadingPosterAdapter(it, 6 * 3) }
                 libraryLoadingOverlay.isVisible = true
-                libraryLoadingShimmer.startShimmer()
                 emptyListTextview.isVisible = false
             }
         }
@@ -340,7 +339,6 @@ class LibraryFragment : BaseFragment<FragmentLibraryBinding>(
             binding.apply {
                 gridview.adapter = null
                 libraryLoadingOverlay.isVisible = false
-                libraryLoadingShimmer.stopShimmer()
             }
         }
 
@@ -518,10 +516,7 @@ class LibraryFragment : BaseFragment<FragmentLibraryBinding>(
                     )
                 } else {
                     // Search when no provider can open
-                    QuickSearchFragment.pushSearch(
-                        activity,
-                        card.name
-                    )
+                    OpenSearch.withQuery(activity, card.name)
                 }
             }
 
@@ -539,10 +534,7 @@ class LibraryFragment : BaseFragment<FragmentLibraryBinding>(
                 openBrowser(card.url)
 
             LibraryOpenerType.Search -> {
-                QuickSearchFragment.pushSearch(
-                    activity,
-                    card.name
-                )
+                OpenSearch.withQuery(activity, card.name)
             }
         }
 

@@ -27,7 +27,7 @@ import com.lagradost.cloudstream3.ui.APIRepository
 import com.lagradost.cloudstream3.ui.APIRepository.Companion.noneApi
 import com.lagradost.cloudstream3.ui.APIRepository.Companion.randomApi
 import com.lagradost.cloudstream3.ui.WatchType
-import com.lagradost.cloudstream3.ui.quicksearch.QuickSearchFragment
+import com.lagradost.cloudstream3.ui.search.OpenSearch
 import com.lagradost.cloudstream3.ui.search.SEARCH_ACTION_FOCUSED
 import com.lagradost.cloudstream3.ui.search.SearchClickCallback
 import com.lagradost.cloudstream3.ui.search.SearchHelper
@@ -471,9 +471,7 @@ class HomeViewModel : ViewModel() {
     }
 
     fun queryTextSubmit(query: String) {
-        QuickSearchFragment.pushSearch(
-            query,
-            repo?.name?.let { arrayOf(it) })
+        OpenSearch.withQuery(null, query)
     }
 
     fun queryTextChange(newText: String) {

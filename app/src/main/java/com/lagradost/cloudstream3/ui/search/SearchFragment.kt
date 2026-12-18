@@ -409,7 +409,7 @@ class SearchFragment : BaseFragment<FragmentSearchBinding>(
 
         val settingsManager = context?.let { PreferenceManager.getDefaultSharedPreferences(it) }
         val isAdvancedSearch = settingsManager?.getBoolean("advanced_search", true) ?: true
-        val isSearchSuggestionsEnabled = settingsManager?.getBoolean("search_suggestions_enabled", true) ?: true
+        val isSearchSuggestionsEnabled = false // no online suggestions in TV Lite
 
         selectedSearchTypes = DataStoreHelper.searchPreferenceTags.toMutableList()
 

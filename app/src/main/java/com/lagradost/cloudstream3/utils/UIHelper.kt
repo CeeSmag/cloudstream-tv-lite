@@ -62,7 +62,6 @@ import androidx.fragment.app.Fragment
 import androidx.fragment.app.FragmentActivity
 import androidx.navigation.NavOptions
 import androidx.navigation.fragment.NavHostFragment
-import androidx.palette.graphics.Palette
 import androidx.preference.PreferenceManager
 import com.google.android.material.appbar.AppBarLayout
 import com.google.android.material.button.MaterialButton
@@ -326,20 +325,6 @@ object UIHelper {
     fun adjustAlpha(@ColorInt color: Int, factor: Float): Int {
         val alpha = (color.alpha * factor).roundToInt()
         return Color.argb(alpha, color.red, color.green, color.blue)
-    }
-
-    var createPaletteAsyncCache: HashMap<String, Palette> = hashMapOf()
-    fun createPaletteAsync(url: String, bitmap: Bitmap, callback: (Palette) -> Unit) {
-        createPaletteAsyncCache[url]?.let { palette ->
-            callback.invoke(palette)
-            return
-        }
-        Palette.from(bitmap).generate { paletteNull ->
-            paletteNull?.let { palette ->
-                createPaletteAsyncCache[url] = palette
-                callback(palette)
-            }
-        }
     }
 
     fun Activity.hideSystemUI() {

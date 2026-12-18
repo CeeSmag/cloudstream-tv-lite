@@ -9,14 +9,12 @@ import android.widget.ImageView
 import android.widget.TextView
 import androidx.core.content.ContextCompat
 import androidx.core.view.isVisible
-import androidx.palette.graphics.Palette
 import com.lagradost.cloudstream3.R
 import com.lagradost.cloudstream3.databinding.PlayerQualityProfileItemBinding
 import com.lagradost.cloudstream3.ui.BaseDiffCallback
 import com.lagradost.cloudstream3.ui.NoStateAdapter
 import com.lagradost.cloudstream3.ui.ViewHolderState
 import com.lagradost.cloudstream3.utils.ImageLoader.loadImage
-import com.lagradost.cloudstream3.utils.drawableToBitmap
 import com.lagradost.cloudstream3.utils.setText
 
 class ProfilesAdapter(
@@ -92,28 +90,11 @@ class ProfilesAdapter(
         val drawableResId = art[position % art.size]
         profileBg.loadImage(drawableResId)
 
-        val drawable = ContextCompat.getDrawable(itemView.context, drawableResId)
-        if (drawable != null) {
-            // Convert Drawable to Bitmap
-            val bitmap = drawableToBitmap(drawable)
-            if (bitmap != null) {
-                // Use Palette to extract colors from the bitmap
-                Palette.from(bitmap).generate { palette ->
-                    val color = palette?.getDarkVibrantColor(
-                        ContextCompat.getColor(
-                            itemView.context,
-                            R.color.dubColorBg
-                        )
-                    )
-
-                    if (color != null) {
-                        wifiText.backgroundTintList = ColorStateList.valueOf(color)
-                        dataText.backgroundTintList = ColorStateList.valueOf(color)
-                        downloadText.backgroundTintList = ColorStateList.valueOf(color)
-                    }
-                }
-            }
-        }
+        // Fixed label colour (no Palette scan of the background art)
+        val color = ContextCompat.getColor(itemView.context, R.color.dubColorBg)
+        wifiText.backgroundTintList = ColorStateList.valueOf(color)
+        dataText.backgroundTintList = ColorStateList.valueOf(color)
+        downloadText.backgroundTintList = ColorStateList.valueOf(color)
 
         val textStyle =
             if (item.id == usedProfile) {
