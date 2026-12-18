@@ -6,7 +6,6 @@ import com.fasterxml.jackson.annotation.JsonProperty
 import com.lagradost.cloudstream3.Score
 import com.lagradost.cloudstream3.SkipSerializationTest
 import com.lagradost.cloudstream3.TvType
-import com.lagradost.cloudstream3.services.DownloadQueueService
 import com.lagradost.cloudstream3.ui.player.SubtitleData
 import com.lagradost.cloudstream3.ui.result.ResultEpisode
 import com.lagradost.cloudstream3.utils.ExtractorLink
@@ -32,12 +31,6 @@ object DownloadObjects {
             assert(resumePackage != null || downloadItem != null) {
                 "ResumeID and downloadItem cannot both be null at the same time!"
             }
-        }
-
-        /** Loop through the current download instances to see if it is currently downloading. Also includes link loading. */
-        @JsonIgnore
-        fun isCurrentlyDownloading(): Boolean {
-            return DownloadQueueService.downloadInstances.value.any { it.downloadQueueWrapper.id == this.id }
         }
 
         @JsonProperty("id") @SerialName("id")
@@ -181,8 +174,17 @@ object DownloadObjects {
         @JsonProperty("isFromDownload") @SerialName("isFromDownload") val isFromDownload: Boolean,
     )
 
+    enum class DownloadType {
+        IsPaused,
+        IsDownloading,
+        IsDone,
+        IsFailed,
+        IsStopped,
+        IsPending
+    }
+
     data class CreateNotificationMetadata(
-        val type: VideoDownloadManager.DownloadType,
+        val type: DownloadType,
         val bytesDownloaded: Long,
         val bytesTotal: Long,
         val hlsProgress: Long? = null,

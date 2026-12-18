@@ -93,43 +93,6 @@ object DownloadUtils {
         return timeFormated?.asString(context) ?: ""
     }
 
-    internal fun downloadSubtitle(
-        context: Context?,
-        link: ExtractorSubtitleLink,
-        fileName: String,
-        folder: String
-    ) {
-        ioSafe {
-            VideoDownloadManager.downloadThing(
-                context ?: return@ioSafe,
-                link,
-                "$fileName ${link.name}",
-                folder,
-                if (link.url.contains(".srt")) "srt" else "vtt",
-                false,
-                null, createNotificationCallback = {}
-            )
-        }
-    }
-
-    fun downloadSubtitle(
-        context: Context?,
-        link: SubtitleData,
-        meta: DownloadObjects.DownloadEpisodeMetadata,
-    ) {
-        context?.let { ctx ->
-            val fileName = getFileName(ctx, meta)
-            val folder = getFolder(meta.type ?: return, meta.mainName)
-            downloadSubtitle(
-                ctx,
-                ExtractorSubtitleLink(link.name, link.url, "", link.headers),
-                fileName,
-                folder
-            )
-        }
-    }
-
-
     /** Helper function to make sure duplicate attributes don't get overridden or inserted without lowercase cmp
      * example: map("a" to 1) appendAndDontOverride map("A" to 2, "a" to 3, "c" to 4) = map("a" to 1, "c" to 4)
      * */

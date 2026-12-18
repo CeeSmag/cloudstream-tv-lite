@@ -3,12 +3,11 @@ package com.lagradost.cloudstream3.ui.player
 import com.lagradost.cloudstream3.utils.ExtractorLink
 import com.lagradost.cloudstream3.utils.ExtractorLinkType
 
+/** Link types the built-in player can play. Torrent/magnet links are not supported in TV Lite. */
 val LOADTYPE_INAPP = setOf(
     ExtractorLinkType.VIDEO,
     ExtractorLinkType.DASH,
     ExtractorLinkType.M3U8,
-    ExtractorLinkType.TORRENT,
-    ExtractorLinkType.MAGNET
 )
 
 val LOADTYPE_INAPP_DOWNLOAD = setOf(

@@ -76,7 +76,6 @@ import com.lagradost.cloudstream3.mvvm.safe
 import com.lagradost.cloudstream3.subtitles.AbstractSubtitleEntities
 import com.lagradost.cloudstream3.subtitles.AbstractSubtitleEntities.SubtitleSearch
 import com.lagradost.cloudstream3.syncproviders.AccountManager.Companion.subtitleProviders
-import com.lagradost.cloudstream3.ui.download.DownloadButtonSetup
 import com.lagradost.cloudstream3.ui.player.CS3IPlayer.Companion.preferredAudioTrackLanguage
 import com.lagradost.cloudstream3.ui.player.CustomDecoder.Companion.updateForcedEncoding
 import com.lagradost.cloudstream3.ui.player.PlayerSubtitleHelper.Companion.toSubtitleMimeType
@@ -1982,7 +1981,7 @@ class GeneratorPlayer : FullScreenPlayer() {
 
         playerBinding?.playerEpisodeFillerHolder?.isVisible = isFiller ?: false
         playerBinding?.playerVideoTitle?.text = playerVideoTitle
-        playerBinding?.offlinePin?.isVisible = viewModel.generator is DownloadFileGenerator
+        playerBinding?.offlinePin?.isVisible = false
     }
 
     fun setPlayerDimen(widthHeight: Pair<Int, Int>?) {
@@ -2324,7 +2323,6 @@ class GeneratorPlayer : FullScreenPlayer() {
             playerBinding?.apply {
                 playerEpisodeList.setRecycledViewPool(EpisodeAdapter.sharedPool)
                 playerEpisodeList.adapter = EpisodeAdapter(
-                    false,
                     { episodeClick ->
                         if (episodeClick.action == ACTION_CLICK_DEFAULT) {
                             isNextEpisode = false
@@ -2333,9 +2331,6 @@ class GeneratorPlayer : FullScreenPlayer() {
                             episodeClick.position?.let { viewModel.loadThisEpisode(it) }
                         }
                     },
-                    { downloadClickEvent ->
-                        DownloadButtonSetup.handleDownloadClick(downloadClickEvent)
-                    }
                 )
                 playerEpisodeList.setLinearListLayout(
                     isHorizontal = false,

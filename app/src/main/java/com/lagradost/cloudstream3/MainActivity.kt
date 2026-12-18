@@ -84,7 +84,6 @@ import com.lagradost.cloudstream3.network.initClient
 import com.lagradost.cloudstream3.plugins.PluginManager
 import com.lagradost.cloudstream3.plugins.PluginManager.___DO_NOT_CALL_FROM_A_PLUGIN_loadAllOnlinePlugins
 import com.lagradost.cloudstream3.plugins.PluginManager.loadSinglePlugin
-import com.lagradost.cloudstream3.receivers.VideoDownloadRestartReceiver
 import com.lagradost.cloudstream3.services.SubscriptionWorkManager
 import com.lagradost.cloudstream3.syncproviders.AccountManager
 import com.lagradost.cloudstream3.syncproviders.AccountManager.Companion.APP_STRING
@@ -99,7 +98,6 @@ import com.lagradost.cloudstream3.ui.APIRepository
 import com.lagradost.cloudstream3.ui.SyncWatchType
 import com.lagradost.cloudstream3.ui.WatchType
 import com.lagradost.cloudstream3.ui.account.AccountHelper.showAccountSelectLinear
-import com.lagradost.cloudstream3.ui.download.DOWNLOAD_NAVIGATE_TO
 import com.lagradost.cloudstream3.ui.home.HomeViewModel
 import com.lagradost.cloudstream3.ui.library.LibraryViewModel
 import com.lagradost.cloudstream3.ui.player.BasicLink
@@ -117,7 +115,7 @@ import com.lagradost.cloudstream3.ui.settings.Globals.TV
 import com.lagradost.cloudstream3.ui.settings.Globals.isLandscape
 import com.lagradost.cloudstream3.ui.settings.Globals.isLayout
 import com.lagradost.cloudstream3.ui.settings.Globals.updateTv
-import com.lagradost.cloudstream3.ui.settings.SettingsGeneral
+import com.lagradost.cloudstream3.ui.settings.CustomSite
 import com.lagradost.cloudstream3.ui.setup.HAS_DONE_SETUP_KEY
 import com.lagradost.cloudstream3.ui.setup.SetupFragmentExtensions
 import com.lagradost.cloudstream3.utils.ApkInstaller
@@ -168,7 +166,6 @@ import com.lagradost.cloudstream3.utils.UIHelper.showProgress
 import com.lagradost.cloudstream3.utils.UIHelper.toPx
 import com.lagradost.cloudstream3.utils.USER_PROVIDER_API
 import com.lagradost.cloudstream3.utils.USER_SELECTED_HOMEPAGE_API
-import com.lagradost.cloudstream3.utils.downloader.DownloadQueueManager
 import com.lagradost.cloudstream3.utils.setText
 import com.lagradost.cloudstream3.utils.setTextHtml
 import com.lagradost.cloudstream3.utils.txt
@@ -396,10 +393,7 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
                             return false
                         }
                     } else if (!isWebview) {
-                        if (str.startsWith(DOWNLOAD_NAVIGATE_TO)) {
-                            this.navigate(R.id.navigation_downloads)
-                            return true
-                        } else {
+                        run {
                             val apiName = extraArgs?.getString(API_NAME_EXTRA_KEY)
                                 ?.takeIf { it.isNotBlank() }
                             // if provided, try to match the api name instead of the api url
@@ -495,10 +489,7 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
             R.id.navigation_home,
             R.id.navigation_search,
             R.id.navigation_library,
-            R.id.navigation_downloads,
             R.id.navigation_settings,
-            R.id.navigation_download_child,
-            R.id.navigation_download_queue,
             R.id.navigation_subtitles,
             R.id.navigation_settings_player,
             R.id.navigation_settings_updates,
@@ -562,15 +553,6 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
              * highlight the wrong one in UI.
              */
             when (destination.id) {
-                in listOf(
-                    R.id.navigation_downloads,
-                    R.id.navigation_download_child,
-                    R.id.navigation_download_queue
-                ) -> {
-                    navRailView.menu.findItem(R.id.navigation_downloads).isChecked = true
-                    navView.menu.findItem(R.id.navigation_downloads).isChecked = true
-                }
-
                 in listOf(
                     R.id.navigation_settings,
                     R.id.navigation_subtitles,
@@ -659,10 +641,6 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
             }
         }
         filesToDelete = setOf()
-        val broadcastIntent = Intent()
-        broadcastIntent.action = "restart_service"
-        broadcastIntent.setClass(this, VideoDownloadRestartReceiver::class.java)
-        this.sendBroadcast(broadcastIntent)
         afterPluginsLoadedEvent -= ::onAllPluginsLoaded
         detachBackPressedCallback("MainActivityDefault")
         super.onDestroy()
@@ -705,7 +683,6 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
             // R.id.navigation_home -> R.id.home_preview_change_api
             R.id.navigation_search -> R.id.main_search
             R.id.navigation_library -> R.id.main_search
-            R.id.navigation_downloads -> R.id.download_appbar
             else -> null
         }
         if (targetView != null && isLayout(TV or EMULATOR)) {
@@ -714,7 +691,6 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
                 fromView.nextFocusRightId = targetView
 
                 for (focusView in arrayOf(
-                    R.id.navigation_downloads,
                     R.id.navigation_home,
                     R.id.navigation_search,
                     R.id.navigation_library,
@@ -753,7 +729,7 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
                 allProviders.withLock {
                     // Load cloned sites after plugins have been loaded since clones depend on plugins.
                     try {
-                        getKey<Array<SettingsGeneral.CustomSite>>(USER_PROVIDER_API)?.let { list ->
+                        getKey<Array<CustomSite>>(USER_PROVIDER_API)?.let { list ->
                             list.forEach { custom ->
                                 allProviders.firstOrNull {
                                     it::class.simpleName == custom.parentClassName
@@ -1731,7 +1707,6 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
                 R.id.navigation_home,
                 R.id.navigation_search,
                 R.id.navigation_library,
-                R.id.navigation_downloads,
                 R.id.navigation_settings
             )) {
                 val view = rail.findViewById<View?>(id) ?: continue
@@ -1802,13 +1777,6 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
                     recycler.smoothScrollToPosition(0)
                 }
                 return@setOnLongClickListener true
-            }
-
-            view?.findViewById<View?>(R.id.navigation_downloads)?.setOnLongClickListener {
-                val recycler: RecyclerView? = binding?.root?.findViewById(R.id.download_list)
-                    ?: binding?.root?.findViewById(R.id.download_child_list)
-                recycler?.smoothScrollToPosition(0)
-                return@setOnLongClickListener recycler != null
             }
         }
 
@@ -1985,9 +1953,6 @@ class MainActivity : AppCompatActivity(), ColorPickerDialogListener, BiometricCa
             updateLocale()
             runDefault()
         }
-
-        // Start the download queue
-        DownloadQueueManager.init(this)
     }
 
     /** Biometric stuff **/

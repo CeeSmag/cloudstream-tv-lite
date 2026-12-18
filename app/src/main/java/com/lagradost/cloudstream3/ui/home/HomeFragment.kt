@@ -908,9 +908,7 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(
                             data.errorString
                         }
 
-                        homeReloadConnectionGoToDownloads.setOnClickListener {
-                            activity.navigate(R.id.navigation_downloads)
-                        }
+                        homeReloadConnectionGoToDownloads.isGone = true
 
                         (homeMasterRecycler.adapter as? ParentItemAdapter)?.apply {
                             submitList(null)
@@ -991,7 +989,6 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(
         val rail = activity?.findViewById<View>(R.id.nav_rail_view) ?: return
         rail.nextFocusRightId = target
         for (focusView in arrayOf(
-            R.id.navigation_downloads,
             R.id.navigation_home,
             R.id.navigation_search,
             R.id.navigation_library,

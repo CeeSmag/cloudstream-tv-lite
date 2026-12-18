@@ -40,7 +40,6 @@ import androidx.media3.datasource.HttpDataSource
 import androidx.media3.datasource.cache.CacheDataSource
 import androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor
 import androidx.media3.datasource.cache.SimpleCache
-import androidx.media3.datasource.cronet.CronetDataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.DecoderCounters
 import androidx.media3.exoplayer.DecoderReuseEvaluation
@@ -115,11 +114,9 @@ import com.lagradost.cloudstream4.AppSettings
 import com.lagradost.cloudstream4.SoftwareDecoding
 import kotlinx.coroutines.delay
 import okhttp3.Interceptor
-import org.chromium.net.CronetEngine
 import java.io.File
 import java.security.SecureRandom
 import java.util.UUID
-import java.util.concurrent.Executors
 import javax.net.ssl.HttpsURLConnection
 import javax.net.ssl.SSLContext
 import javax.net.ssl.SSLSession
@@ -251,7 +248,6 @@ class CS3IPlayer : IPlayer {
         if (isPlayerActive) {
             isPlayerActive = false
             activePlayers -= 1
-            releaseCronetEngine()
         }
     }
 
@@ -626,7 +622,6 @@ class CS3IPlayer : IPlayer {
 
     private fun releasePlayer(saveTime: Boolean = true) {
         Log.i(TAG, "releasePlayer")
-        eventLooperIndex += 1
         if (saveTime)
             updatedTime()
 
@@ -699,16 +694,7 @@ class CS3IPlayer : IPlayer {
     }
 
     companion object {
-        private const val CRONET_TIMEOUT_MS = 15_000
         private const val SKIP_CHAPTER_END_MARGIN_MS = 500L
-
-        /**
-         * Single shared engine, to minimize the overhead of maintaining many as:
-         * 1. Cpu time/Startup time
-         * 2. Mem consumption/GC
-         * 3. Disk usage, as we simply use the same folder
-         * */
-        private var cronetEngine: CronetEngine? = null
 
         /**
          * How many active sessions we have.
@@ -718,43 +704,6 @@ class CS3IPlayer : IPlayer {
          * */
         @Volatile
         private var activePlayers = 0
-
-        /** Unique monotonically increasing id to keep track of the last release call */
-        @Volatile
-        private var cronetReleasedId = 0
-
-        fun releaseCronetEngine() {
-            if (cronetEngine == null) return
-
-            // Delayed release, as we do not want to restart it when opening trailers ect
-            val id = ++cronetReleasedId
-            val posted = Handler(Looper.getMainLooper()).postDelayed({
-                // This might get dropped, but that should be very rare
-                // and should not affect it.
-                releaseCronetEngineInstantly(id)
-            }, 60_000) // 1min timeout before release
-
-            // If not posted, then run instantly
-            if (!posted) {
-                releaseCronetEngineInstantly(id)
-            }
-        }
-
-        private fun releaseCronetEngineInstantly(id: Int) {
-            // We should release if and only if this was the last call, and
-            // there is no active players
-            if (activePlayers == 0 && id == cronetReleasedId) {
-                try {
-                    cronetEngine?.shutdown()
-                } catch (t: Throwable) {
-                    logError(t)
-                } finally {
-                    Log.d(TAG, "CronetEngine shutdown")
-                    // Even if it fails to shutdown, the GC should take care of it
-                    cronetEngine = null
-                }
-            }
-        }
 
         /**
          * Setting this variable is permanent across app sessions.
@@ -795,62 +744,17 @@ class CS3IPlayer : IPlayer {
             return source
         }
 
-        fun tryCreateEngine(context: Context, diskCacheSize: Long): CronetEngine? {
-            // Fast case, no need to recreate it
-            cronetEngine?.let {
-                return it
-            }
-
-            // https://gist.github.com/ShivamKumarJha/3c8398b47053ae05112d2a8f8b5de531
-            return try {
-                val cacheDirectory = File(context.cacheDir, "CronetEngine")
-                cacheDirectory.deleteRecursively()
-                if (!cacheDirectory.exists()) {
-                    cacheDirectory.mkdirs()
-                }
-                CronetEngine.Builder(context)
-                    .enableBrotli(true)
-                    .enableHttp2(true)
-                    .enableQuic(true)
-                    .setStoragePath(cacheDirectory.absolutePath)
-                    .setLibraryLoader(null)
-                    .enableHttpCache(CronetEngine.Builder.HTTP_CACHE_DISK, diskCacheSize)
-                    .build().also { buildEngine ->
-                        Log.d(
-                            TAG,
-                            "Created CronetEngine with cache at ${cacheDirectory.absolutePath}"
-                        )
-                        cronetEngine = buildEngine
-                    }
-            } catch (t: Throwable) {
-                logError(t)
-                // Something went wrong, so we use the backup okhttp
-                null
-            }
-        }
-
         private fun createVideoSource(
             link: ExtractorLink,
-            engine: CronetEngine?,
             interceptor: Interceptor?,
         ): HttpDataSource.Factory {
             val userAgent = link.headers.entries.find {
                 it.key.equals("User-Agent", ignoreCase = true)
             }?.value ?: USER_AGENT
 
+            // One HTTP stack for everything (OkHttp, shared connection pool with the app and plugins).
             val source = if (interceptor == null) {
-                if (engine == null) {
-                    Log.d(TAG, "Using DefaultHttpDataSource for $link")
-                    OkHttpDataSource.Factory(app.baseClient).setUserAgent(userAgent)
-                } else {
-                    Log.d(TAG, "Using CronetDataSource for $link")
-                    CronetDataSource.Factory(engine, Executors.newSingleThreadExecutor())
-                        .setUserAgent(userAgent)
-                        .setConnectionTimeoutMs(CRONET_TIMEOUT_MS)
-                        .setReadTimeoutMs(CRONET_TIMEOUT_MS)
-                        .setResetTimeoutOnRedirects(true)
-                        .setHandleSetCookieRequests(true)
-                }
+                OkHttpDataSource.Factory(app.baseClient).setUserAgent(userAgent)
             } else {
                 Log.d(TAG, "Using OkHttpDataSource for $link")
                 val client = app.baseClient.newBuilder()
@@ -1075,34 +979,6 @@ class CS3IPlayer : IPlayer {
         } catch (t: Throwable) {
             Log.e(TAG, "handleEvent error", t)
             event(ErrorEvent(t))
-        }
-    }
-
-    // we want to push metadata when loading torrents, so we just set up a looper that loops until
-    // the index changes, this way only 1 looper is active at a time, and modifying eventLooperIndex
-    // will kill any active loopers
-    private var eventLooperIndex = 0
-    private fun torrentEventLooper(hash: String) = ioSafe {
-        eventLooperIndex += 2
-        // very shitty, but should work fine
-        // release player is called once for the new link
-        val currentIndex = eventLooperIndex + 1
-        while (eventLooperIndex <= currentIndex && eventHandler != null) {
-            try {
-                val status = Torrent.get(hash)
-                event(
-                    DownloadEvent(
-                        connections = status.activePeers,
-                        downloadSpeed = status.downloadSpeed?.toLong()!!,
-                        totalBytes = status.torrentSize!!,
-                        downloadedBytes = status.bytesRead!!,
-                    )
-                )
-            } catch (_: NullPointerException) {
-            } catch (t: Throwable) {
-                logError(t)
-            }
-            delay(1000)
         }
     }
 
@@ -1888,31 +1764,6 @@ class CS3IPlayer : IPlayer {
         return exoPlayer != null
     }
 
-    @MainThread
-    private fun loadTorrent(context: Context, link: ExtractorLink) {
-        ioSafe {
-            // we check exoPlayer a lot here, and that is because we don't want to load exo after
-            // the user has left the player, in the case that the user click back when this is
-            // happening
-            try {
-                if (exoPlayer == null) return@ioSafe
-                val (newLink, status) = Torrent.transformLink(link)
-                val hash = status.hash
-                if (exoPlayer == null) return@ioSafe
-                runOnMainThread {
-                    if (exoPlayer == null) return@runOnMainThread
-                    releasePlayer()
-                    if (hash != null) {
-                        torrentEventLooper(hash)
-                    }
-                    loadOnlinePlayer(context, newLink)
-                }
-            } catch (t: Throwable) {
-                event(ErrorEvent(t))
-            }
-        }
-    }
-
     @SuppressLint("UnsafeOptInUsageError")
     @MainThread
     private fun loadOnlinePlayer(context: Context, link: ExtractorLink, retry: Boolean = false) {
@@ -1923,84 +1774,8 @@ class CS3IPlayer : IPlayer {
                 ExtractorLinkType.DASH -> MimeTypes.APPLICATION_MPD
                 ExtractorLinkType.VIDEO -> MimeTypes.VIDEO_MP4
                 ExtractorLinkType.TORRENT, ExtractorLinkType.MAGNET -> {
-                    // we check settings first, todo cleanup
-                    val default = TvType.entries.toTypedArray()
-                        .sorted()
-                        .filter { it != TvType.NSFW }
-                        .map { it.ordinal }
-
-                    val defaultSet = default.map { it.toString() }.toSet()
-                    val currentPrefMedia = try {
-                        PreferenceManager.getDefaultSharedPreferences(context)
-                            .getStringSet(
-                                context.getString(R.string.prefer_media_type_key),
-                                defaultSet
-                            )
-                            ?.mapNotNull { it.toIntOrNull() ?: return@mapNotNull null }
-                    } catch (_: Throwable) {
-                        null
-                    } ?: default
-
-                    if (!currentPrefMedia.contains(TvType.Torrent.ordinal)) {
-                        val errorMessage = context.getString(R.string.torrent_preferred_media)
-                        event(ErrorEvent(ErrorLoadingException(errorMessage)))
-                        return
-                    }
-
-                    if (Torrent.hasAcceptedTorrentForThisSession == false) {
-                        val errorMessage = context.getString(R.string.torrent_not_accepted)
-                        event(ErrorEvent(ErrorLoadingException(errorMessage)))
-                        return
-                    }
-                    // load the initial UI, we require an exoPlayer to be alive
-                    if (!retry) {
-                        // this causes a *bug* that restarts all torrents from 0
-                        // but I would call this a feature
-                        releasePlayer()
-                        loadExo(context, listOf(), listOf())
-                    }
-                    event(
-                        StatusEvent(
-                            wasPlaying = CSPlayerLoading.IsPlaying,
-                            isPlaying = CSPlayerLoading.IsBuffering
-                        )
-                    )
-
-                    if (Torrent.hasAcceptedTorrentForThisSession == true) {
-                        loadTorrent(context, link)
-                        return
-                    }
-
-                    val builder: AlertDialog.Builder = AlertDialog.Builder(context)
-
-                    val dialogClickListener =
-                        DialogInterface.OnClickListener { _, which ->
-                            when (which) {
-                                DialogInterface.BUTTON_POSITIVE -> {
-                                    Torrent.hasAcceptedTorrentForThisSession = true
-                                    loadTorrent(context, link)
-                                }
-
-                                DialogInterface.BUTTON_NEGATIVE -> {
-                                    Torrent.hasAcceptedTorrentForThisSession = false
-                                    val errorMessage =
-                                        context.getString(R.string.torrent_not_accepted)
-                                    event(ErrorEvent(ErrorLoadingException(errorMessage)))
-                                }
-                            }
-                        }
-
-                    builder.setTitle(R.string.play_torrent_button)
-                        .setMessage(R.string.torrent_info)
-                        // Ensure that the user will not accidentally start a torrent session.
-                        .setCancelable(false).setOnCancelListener {
-                            val errorMessage = context.getString(R.string.torrent_not_accepted)
-                            event(ErrorEvent(ErrorLoadingException(errorMessage)))
-                        }
-                        .setPositiveButton(R.string.ok, dialogClickListener)
-                        .setNegativeButton(R.string.go_back, dialogClickListener)
-                        .show().setDefaultFocus()
-
+                    // TV Lite has no torrent engine; these links are normally filtered out (LOADTYPE_INAPP).
+                    event(ErrorEvent(ErrorLoadingException(context.getString(R.string.torrent_not_supported))))
                     return
                 }
             }
@@ -2060,7 +1835,6 @@ class CS3IPlayer : IPlayer {
             val onlineSourceFactory =
                 createVideoSource(
                     link = link,
-                    engine = tryCreateEngine(context, simpleCacheSize),
                     interceptor = interceptor
                 )
 

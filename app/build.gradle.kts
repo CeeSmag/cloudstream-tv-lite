@@ -289,8 +289,6 @@ dependencies {
     // Temp/deprecated; will be removed once extensions have time to migrate from using it
     implementation("com.google.code.gson:gson:2.11.0")
 
-    // Torrent Support
-    implementation(libs.torrentserver)
 
     // Downloading & Networking
     implementation(libs.work.runtime.ktx)

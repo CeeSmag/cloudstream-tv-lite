@@ -30,12 +30,7 @@ import com.lagradost.cloudstream3.utils.DataStore.getDefaultSharedPrefs
 import com.lagradost.cloudstream3.utils.DataStore.getSharedPrefs
 import com.lagradost.cloudstream3.utils.UIHelper.checkWrite
 import com.lagradost.cloudstream3.utils.UIHelper.requestRW
-import com.lagradost.cloudstream3.utils.downloader.VideoDownloadManager.setupStream
 import com.lagradost.cloudstream3.utils.downloader.DownloadObjects
-import com.lagradost.cloudstream3.utils.downloader.DownloadQueueManager.QUEUE_KEY
-import com.lagradost.cloudstream3.utils.downloader.VideoDownloadManager.KEY_DOWNLOAD_INFO
-import com.lagradost.cloudstream3.utils.downloader.VideoDownloadManager.KEY_RESUME_IN_QUEUE
-import com.lagradost.cloudstream3.utils.downloader.VideoDownloadManager.KEY_RESUME_PACKAGES
 import com.lagradost.safefile.MediaFileContentType
 import com.lagradost.safefile.SafeFile
 import kotlinx.serialization.SerialName
@@ -102,13 +97,11 @@ object BackupUtils {
         // DOWNLOAD_HEADER_CACHE,
 
 
-        // This may overwrite valid local data with invalid data
-        KEY_DOWNLOAD_INFO,
-
-        // Prevent backups from automatically starting downloads
-        KEY_RESUME_IN_QUEUE,
-        KEY_RESUME_PACKAGES,
-        QUEUE_KEY,
+        // Old download keys (downloads are removed in TV Lite); never restore them
+        "download_info",
+        "download_resume_queue_key",
+        "download_resume_2",
+        "download_queue_key",
 
         // Prevent automatic plugin download after restoring backup
         "auto_download_plugins_key2"
@@ -236,6 +229,30 @@ object BackupUtils {
             printStream?.closeQuietly()
             fileStream?.closeQuietly()
         }
+    }
+
+    /** Creates (or replaces) [name].[extension] in [folder] under [baseFile] and returns a stream for it. */
+    @Throws(IOException::class)
+    private fun setupStream(
+        baseFile: SafeFile,
+        name: String,
+        folder: String?,
+        extension: String,
+        tryResume: Boolean,
+    ): DownloadObjects.StreamData {
+        val displayName = "$name.$extension"
+        val subDir = baseFile.gotoDirectory(folder, createMissingDirectories = true)
+            ?: throw IOException("Cant create directory")
+        val foundFile = subDir.findFile(displayName)
+        val (file, fileLength) = if (foundFile == null || foundFile.exists() != true) {
+            subDir.createFileOrThrow(displayName) to 0L
+        } else if (tryResume) {
+            foundFile to foundFile.lengthOrThrow()
+        } else {
+            foundFile.deleteOrThrow()
+            subDir.createFileOrThrow(displayName) to 0L
+        }
+        return DownloadObjects.StreamData(fileLength, file)
     }
 
     @Throws(IOException::class)

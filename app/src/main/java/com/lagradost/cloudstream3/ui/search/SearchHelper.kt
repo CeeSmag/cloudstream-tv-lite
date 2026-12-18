@@ -5,13 +5,9 @@ import com.lagradost.cloudstream3.CommonActivity.activity
 import com.lagradost.cloudstream3.CommonActivity.showToast
 import com.lagradost.cloudstream3.MainActivity
 import com.lagradost.cloudstream3.R
-import com.lagradost.cloudstream3.ui.download.DOWNLOAD_ACTION_PLAY_FILE
-import com.lagradost.cloudstream3.ui.download.DownloadButtonSetup.handleDownloadClick
-import com.lagradost.cloudstream3.ui.download.DownloadClickEvent
 import com.lagradost.cloudstream3.ui.result.START_ACTION_LOAD_EP
 import com.lagradost.cloudstream3.utils.AppContextUtils.loadSearchResult
 import com.lagradost.cloudstream3.utils.DataStoreHelper
-import com.lagradost.cloudstream3.utils.downloader.DownloadObjects
 
 object SearchHelper {
     fun handleSearchClickCallback(callback: SearchClickCallback) {
@@ -27,26 +23,7 @@ object SearchHelper {
                     if (id == null) {
                         showToast(R.string.error_invalid_id, Toast.LENGTH_SHORT)
                     } else {
-                        if (card.isFromDownload) {
-                            handleDownloadClick(
-                                DownloadClickEvent(
-                                    DOWNLOAD_ACTION_PLAY_FILE,
-                                    DownloadObjects.DownloadEpisodeCached(
-                                        name = card.name,
-                                        poster = card.posterUrl,
-                                        episode = card.episode ?: 0,
-                                        season = card.season,
-                                        id = id,
-                                        parentId = card.parentId ?: return,
-                                        score = null,
-                                        description = null,
-                                        cacheTime = System.currentTimeMillis(),
-                                    )
-                                )
-                            )
-                        } else {
-                            loadSearchResult(card, START_ACTION_LOAD_EP, id)
-                        }
+                        loadSearchResult(card, START_ACTION_LOAD_EP, id)
                     }
                 } else {
                     handleSearchClickCallback(

@@ -128,8 +128,6 @@ import com.lagradost.cloudstream3.utils.UiText
 import com.lagradost.cloudstream3.utils.VIDEO_WATCH_STATE
 import com.lagradost.cloudstream3.utils.downloader.DownloadFileManagement.sanitizeFilename
 import com.lagradost.cloudstream3.utils.downloader.DownloadObjects
-import com.lagradost.cloudstream3.utils.downloader.DownloadQueueManager
-import com.lagradost.cloudstream3.utils.downloader.DownloadUtils.downloadSubtitle
 import com.lagradost.cloudstream3.utils.loadExtractor
 import com.lagradost.cloudstream3.utils.newExtractorLink
 import com.lagradost.cloudstream3.utils.txt
@@ -1314,9 +1312,6 @@ class ResultViewModel2 : ViewModel() {
                 options.add(txt(R.string.episode_action_play_in_app) to ACTION_PLAY_EPISODE_IN_PLAYER)
                 options.addAll(
                     listOf(
-                        txt(R.string.episode_action_auto_download) to ACTION_DOWNLOAD_EPISODE,
-                        txt(R.string.episode_action_download_mirror) to ACTION_DOWNLOAD_MIRROR,
-                        txt(R.string.episode_action_download_subtitle) to ACTION_DOWNLOAD_EPISODE_SUBTITLE_MIRROR,
                         txt(R.string.episode_action_reload_links) to ACTION_RELOAD_EPISODE,
                     )
                 )
@@ -1372,84 +1367,8 @@ class ResultViewModel2 : ViewModel() {
                 _episodeSynopsis.postValue(click.data.description)
             }
 
-            /* not implemented, not used
-            ACTION_DOWNLOAD_EPISODE_SUBTITLE -> {
-                loadLinks(click.data, isVisible =  false, isCasting = false) { links ->
-                    downloadSubtitle(activity,links.subs,)
-                }
-            }*/
-            ACTION_DOWNLOAD_EPISODE_SUBTITLE_MIRROR -> {
-                val response = currentResponse ?: return
-
-                acquireSingleSubtitle(
-                    click.data,
-                    txt(R.string.episode_action_download_subtitle)
-                ) { (links, index) ->
-                    downloadSubtitle(
-                        activity,
-                        links.subs[index],
-                        getMeta(
-                            click.data,
-                            response.name,
-                            response.apiName,
-                            response.posterUrl,
-                            response.isMovie(),
-                            response.type
-                        )
-                    )
-                    showToast(
-                        R.string.download_started,
-                        Toast.LENGTH_SHORT
-                    )
-                }
-            }
-
             ACTION_SHOW_TOAST -> {
                 showToast(R.string.play_episode_toast, Toast.LENGTH_SHORT)
-            }
-
-            ACTION_DOWNLOAD_EPISODE -> {
-                val response = currentResponse ?: return
-                DownloadQueueManager.addToQueue(
-                    DownloadObjects.DownloadQueueItem(
-                        click.data,
-                        response.isMovie(),
-                        response.name,
-                        response.type,
-                        response.posterUrl,
-                        response.apiName,
-                        response.getId(),
-                        response.url,
-                    ).toWrapper()
-                )
-            }
-
-            ACTION_DOWNLOAD_MIRROR -> {
-                val response = currentResponse ?: return
-                acquireSingleLink(
-                    click.data,
-                    LOADTYPE_INAPP_DOWNLOAD,
-                    txt(R.string.episode_action_download_mirror)
-                ) { (result, index) ->
-                    DownloadQueueManager.addToQueue(
-                        DownloadObjects.DownloadQueueItem(
-                            click.data,
-                            response.isMovie(),
-                            response.name,
-                            response.type,
-                            response.posterUrl,
-                            response.apiName,
-                            response.getId(),
-                            response.url,
-                            listOf(result.links[index]),
-                            result.subs,
-                        ).toWrapper()
-                    )
-                    showToast(
-                        R.string.download_started,
-                        Toast.LENGTH_SHORT
-                    )
-                }
             }
 
             ACTION_RELOAD_EPISODE -> {

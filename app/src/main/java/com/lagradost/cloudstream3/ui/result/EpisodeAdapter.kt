@@ -18,9 +18,6 @@ import com.lagradost.cloudstream3.syncproviders.AccountManager.Companion.seconds
 import com.lagradost.cloudstream3.ui.BaseDiffCallback
 import com.lagradost.cloudstream3.ui.NoStateAdapter
 import com.lagradost.cloudstream3.ui.ViewHolderState
-import com.lagradost.cloudstream3.ui.download.DOWNLOAD_ACTION_DOWNLOAD
-import com.lagradost.cloudstream3.ui.download.DOWNLOAD_ACTION_LONG_CLICK
-import com.lagradost.cloudstream3.ui.download.DownloadClickEvent
 import com.lagradost.cloudstream3.ui.newSharedPool
 import com.lagradost.cloudstream3.ui.settings.Globals.EMULATOR
 import com.lagradost.cloudstream3.ui.settings.Globals.PHONE
@@ -30,8 +27,6 @@ import com.lagradost.cloudstream3.utils.AppContextUtils.html
 import com.lagradost.cloudstream3.utils.Coroutines.main
 import com.lagradost.cloudstream3.utils.ImageLoader.loadImage
 import com.lagradost.cloudstream3.utils.UIHelper.toPx
-import com.lagradost.cloudstream3.utils.downloader.DownloadObjects
-import com.lagradost.cloudstream3.utils.downloader.VideoDownloadManager
 import com.lagradost.cloudstream3.utils.setText
 import com.lagradost.cloudstream3.utils.txt
 import java.text.DateFormat
@@ -71,9 +66,7 @@ data class EpisodeClickEvent(val position: Int?, val action: Int, val data: Resu
 }
 
 class EpisodeAdapter(
-    private val hasDownloadSupport: Boolean,
     private val clickCallback: (EpisodeClickEvent) -> Unit,
-    private val downloadClickCallback: (DownloadClickEvent) -> Unit,
 ) : NoStateAdapter<ResultEpisode>(diffCallback = BaseDiffCallback(itemSame = { a, b ->
     a.id == b.id
 }, contentSame = { a, b ->
@@ -156,51 +149,6 @@ class EpisodeAdapter(
                         episodeHolder.setPadding(0)
                     }
 
-                    downloadButton.isVisible = hasDownloadSupport
-                    downloadButton.setDefaultClickListener(
-                        DownloadObjects.DownloadEpisodeCached(
-                            name = item.name,
-                            poster = item.poster,
-                            episode = item.episode,
-                            season = item.season,
-                            id = item.id,
-                            parentId = item.parentId,
-                            score = item.score,
-                            description = item.description,
-                            cacheTime = System.currentTimeMillis(),
-                        ), null
-                    ) {
-                        when (it.action) {
-                            DOWNLOAD_ACTION_DOWNLOAD -> {
-                                clickCallback.invoke(
-                                    EpisodeClickEvent(
-                                        position,
-                                        ACTION_DOWNLOAD_EPISODE,
-                                        item
-                                    )
-                                )
-                            }
-
-                            DOWNLOAD_ACTION_LONG_CLICK -> {
-                                clickCallback.invoke(
-                                    EpisodeClickEvent(
-                                        position,
-                                        ACTION_DOWNLOAD_MIRROR,
-                                        item
-                                    )
-                                )
-                            }
-
-                            else -> {
-                                downloadClickCallback.invoke(it)
-                            }
-                        }
-                    }
-
-                    val status = VideoDownloadManager.downloadStatus[item.id]
-                    downloadButton.resetView()
-                    downloadButton.setPersistentId(item.id)
-                    downloadButton.setStatus(status)
 
                     val name =
                         if (item.name == null) "${episodeText.context.getString(R.string.episode)} ${item.episode}" else "${item.episode}. ${item.name}"
@@ -377,51 +325,6 @@ class EpisodeAdapter(
                 }
 
                 binding.apply {
-                    downloadButton.isVisible = hasDownloadSupport
-                    downloadButton.setDefaultClickListener(
-                        DownloadObjects.DownloadEpisodeCached(
-                            name = item.name,
-                            poster = item.poster,
-                            episode = item.episode,
-                            season = item.season,
-                            id = item.id,
-                            parentId = item.parentId,
-                            score = item.score,
-                            description = item.description,
-                            cacheTime = System.currentTimeMillis(),
-                        ), null
-                    ) {
-                        when (it.action) {
-                            DOWNLOAD_ACTION_DOWNLOAD -> {
-                                clickCallback.invoke(
-                                    EpisodeClickEvent(
-                                        position,
-                                        ACTION_DOWNLOAD_EPISODE,
-                                        item
-                                    )
-                                )
-                            }
-
-                            DOWNLOAD_ACTION_LONG_CLICK -> {
-                                clickCallback.invoke(
-                                    EpisodeClickEvent(
-                                        position,
-                                        ACTION_DOWNLOAD_MIRROR,
-                                        item
-                                    )
-                                )
-                            }
-
-                            else -> {
-                                downloadClickCallback.invoke(it)
-                            }
-                        }
-                    }
-
-                    val status = VideoDownloadManager.downloadStatus[item.id]
-                    downloadButton.resetView()
-                    downloadButton.setPersistentId(item.id)
-                    downloadButton.setStatus(status)
 
                     val name =
                         if (item.name == null) "${episodeText.context.getString(R.string.episode)} ${item.episode}" else "${item.episode}. ${item.name}"

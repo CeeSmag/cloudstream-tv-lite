@@ -70,13 +70,6 @@ object SettingsUpdatesScreen : SearchableSettings {
             }
 
         val visualBackupPath by settings.backup.visualPath.collectAsState()
-        var showDialog by remember { mutableStateOf(false) }
-
-        if (showDialog) {
-            com.lagradost.cloudstream3.ui.settings.logcat.LogcatDialog {
-                showDialog = false
-            }
-        }
 
         val githubViewModel = MainActivityScreen.githubViewModel()
 
@@ -207,13 +200,6 @@ object SettingsUpdatesScreen : SearchableSettings {
             Preference.PreferenceGroup(
                 title = stringResource(R.string.pref_category_actions),
                 preferenceItems = persistentListOf(
-                    Preference.PreferenceItem.TextPreference(
-                        title = stringResource(R.string.show_log_cat),
-                        icon = painterResource(R.drawable.article_24px),
-                        onClick = {
-                            showDialog = true
-                        }
-                    ),
                     Preference.PreferenceItem.TextPreference(
                         title = stringResource(R.string.redo_setup_process),
                         icon = painterResource(R.drawable.construction_24px),

@@ -8,7 +8,6 @@
     android:layout_height="50dp"
     android:layout_marginBottom="5dp"
 
-    android:nextFocusRight="@id/download_button"
     app:cardBackgroundColor="@color/transparent"
     app:cardCornerRadius="@dimen/rounded_image_radius"
     app:cardElevation="0dp"
@@ -98,14 +97,6 @@
             android:textColor="?attr/textColor"
             tools:text="Episode 1" />
 
-        <com.lagradost.cloudstream3.ui.download.button.PieFetchButton
-            android:id="@+id/download_button"
-            android:layout_width="@dimen/download_size"
-            android:layout_height="@dimen/download_size"
-            android:layout_gravity="center_vertical|end"
-            android:layout_marginStart="-60dp"
-            android:background="?selectableItemBackgroundBorderless"
-            android:padding="10dp" />
 
     </LinearLayout>
 </androidx.cardview.widget.CardView>
