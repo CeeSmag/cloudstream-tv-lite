@@ -1135,6 +1135,13 @@ what the app must keep: if a class is removed, any plugin that uses it crashes o
   `MediaCodecList` has no matching hardware decoder (checked once and cached), and prefer H.264 1080p/720p.
   Keep the user's manual source choice.
 - **gain:** fewer failed starts, less buffering · **risk:** low (ordering only).
+- **done (2026-12-18):** `ui/player/source_priority/DecodeRank.kt` is the first sort key in
+  `PlayerGeneratorViewModel.sortLinks`, ahead of the official priority. It reads codec / 10-bit / HDR / Dolby Vision /
+  resolution from the source name (the name's "1080p" wins over the link quality, as HubCloud defaults unknown
+  quality to 2160) and compares it with the hardware decoders and screen height, read once. A manual pick in the
+  Sources list is not changed. With `SourceHealthCheck` (skips sources that play badly without an error), the
+  emulator went from ~20 failed 4K sources before playback to the first source playing, on both "Bad Day" and
+  "Spider-Man: Brand New Day".
 
 ---
 

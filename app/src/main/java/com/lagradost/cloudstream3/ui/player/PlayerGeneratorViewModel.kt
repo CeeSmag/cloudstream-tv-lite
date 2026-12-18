@@ -10,6 +10,7 @@ import com.lagradost.cloudstream3.mvvm.Resource
 import com.lagradost.cloudstream3.mvvm.launchSafe
 import com.lagradost.cloudstream3.mvvm.logError
 import com.lagradost.cloudstream3.mvvm.safeApiCall
+import com.lagradost.cloudstream3.ui.player.source_priority.DecodeRank
 import com.lagradost.cloudstream3.ui.player.source_priority.ProfileSettings
 import com.lagradost.cloudstream3.ui.player.source_priority.QualityDataHelper
 import com.lagradost.cloudstream3.ui.player.source_priority.QualityDataHelper.getLinkPriority
@@ -109,10 +110,13 @@ data class VideoState(
         return links.map { link ->
             // negative because we want to sort highest quality first
             link.toDisplayLink(qualityProfile, hideNegativeSources, hideErrorSources)
-        }.sortedBy {
-            // negative because we want to sort highest quality first
-            -it.priority
-        }.also { value -> sortedLinks[qualityProfile] = value }
+        }.sortedWith(
+            // TV lite (F121): sources this TV can decode first, then the official priority
+            compareBy<DisplayLink>({ DecodeRank.of(it.link.first) }, {
+                // negative because we want to sort highest quality first
+                -it.priority
+            })
+        ).also { value -> sortedLinks[qualityProfile] = value }
     }
 
     @Contract(pure = true)
