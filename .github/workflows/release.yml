@@ -1,6 +1,6 @@
 # Builds signed per-ABI APKs and publishes them as a GitHub release.
-# Trigger: push a tag like v1.0.1 (it must be higher than the versionName in
-# gradle/libs.versions.toml of the installed build, or the in-app updater ignores it).
+# Trigger: push a tag like v1.0.1. The app's versionName is taken from the tag and its
+# versionCode is 100 + the workflow run number, so each tag must be higher than the last.
 #
 # Repository secrets needed (Settings > Secrets and variables > Actions):
 #   SIGNING_KEYSTORE_BASE64  base64 of your release .jks keystore
@@ -36,6 +36,12 @@ jobs:
         run: |
           echo "$SIGNING_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
           echo "SIGNING_STORE_FILE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+
+      - name: Version from tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          echo "RELEASE_VERSION_NAME=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
+          echo "RELEASE_VERSION_CODE=$((100 + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
 
       - name: Build release APKs
         env:

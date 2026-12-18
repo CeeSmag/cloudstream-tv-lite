@@ -112,8 +112,12 @@ android {
         applicationId = "com.ceesmag.cloudstreamtvlite"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
-        versionCode = libs.versions.versionCode.get().toInt()
-        versionName = libs.versions.versionName.get()
+        // The release workflow passes the tag (v1.2.3 -> 1.2.3) and a rising code, so a tagged
+        // build always reports the version the in-app updater compares against
+        versionCode = System.getenv("RELEASE_VERSION_CODE")?.toIntOrNull()
+            ?: libs.versions.versionCode.get().toInt()
+        versionName = System.getenv("RELEASE_VERSION_NAME")?.takeIf { it.isNotBlank() }
+            ?: libs.versions.versionName.get()
 
         manifestPlaceholders["target_sdk_version"] = libs.versions.targetSdk.get()
 
